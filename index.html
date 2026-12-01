@@ -145,6 +145,31 @@ textarea.input { resize: vertical; min-height: 92px; }
 .t-price { margin-top: 2px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .price-na { font-size: 13px; font-weight: 500; color: var(--muted); }
 
+/* Liste rapide (mode enchère) */
+.listbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 10px; }
+.listbar .count { margin: 0; }
+.t-info, .t-pricebox { display: contents; }
+.t-max { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.t-old { font-size: 12px; color: var(--danger); }
+.grid.rows { grid-template-columns: 1fr; gap: 8px; }
+.grid.rows .tile { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+.grid.rows .t-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.grid.rows .t-name { margin-top: 0; }
+.grid.rows .t-pricebox { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+.grid.rows .t-price { margin-top: 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; }
+.grid.rows .t-price.price-na { font-family: var(--font-body); font-size: 13px; font-weight: 500; }
+.grid.rows .badge { top: 2px; right: 2px; padding: 1px 5px; font-size: 10px; }
+
+/* Enchère : comparer le prix en cours à son maximum */
+.price-date { margin-top: -6px; font-size: 13px; color: var(--muted); }
+.price-date.old { color: var(--danger); font-weight: 600; }
+.bid { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+.bid-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.bid-row .field { flex: 1 1 120px; }
+.verdict { padding: 12px 14px; border-radius: var(--r-ctl); font-weight: 600; background: var(--surface-2); }
+.verdict.ok { background: var(--ok-soft); color: var(--ok); }
+.verdict.bad { background: var(--danger-soft); color: var(--danger); }
+
 /* Catégories */
 .cat-filter { margin-top: 16px; }
 .cat-filter .seg { margin-top: 8px; }
@@ -275,18 +300,34 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       <button type="button" class="chip-btn" data-filter="a-acheter" aria-pressed="false">À acheter</button>
       <button type="button" class="chip-btn" data-filter="acquise" aria-pressed="false">Acquises</button>
     </div>
-    <div id="cat-filter" class="cat-filter" hidden>
-      <p class="lbl" id="cat-filter-lbl">Catégories</p>
-      <div class="seg" id="cat-chips" role="group" aria-labelledby="cat-filter-lbl"></div>
-      <div class="cat-ctrl">
-        <div class="seg" id="cat-mode" role="group" aria-label="Mode du filtre par catégories" hidden>
-          <button type="button" class="chip-btn" data-mode="or" aria-pressed="true">L’une d’elles</button>
-          <button type="button" class="chip-btn" data-mode="and" aria-pressed="false">Toutes</button>
-        </div>
-        <button type="button" class="link-btn" id="cat-clear" hidden>Effacer le filtre</button>
+    <div class="cat-filter" id="todo-filter">
+      <p class="lbl" id="todo-lbl">À compléter</p>
+      <div class="seg" id="todo-chips" role="group" aria-labelledby="todo-lbl">
+        <button type="button" class="chip-btn" data-todo="photo" aria-pressed="false">Sans photo</button>
+        <button type="button" class="chip-btn" data-todo="prix" aria-pressed="false">Sans prix</button>
       </div>
     </div>
-    <p class="count" id="count" aria-live="polite"></p>
+    <div id="cat-filter" class="cat-filter" hidden>
+      <button type="button" class="link-btn" id="cat-toggle" aria-expanded="false" aria-controls="cat-body">Filtrer par catégorie ▾</button>
+      <div id="cat-body" hidden>
+        <p class="lbl" id="cat-filter-lbl">Catégories</p>
+        <div class="seg" id="cat-chips" role="group" aria-labelledby="cat-filter-lbl"></div>
+        <div class="cat-ctrl">
+          <div class="seg" id="cat-mode" role="group" aria-label="Mode du filtre par catégories" hidden>
+            <button type="button" class="chip-btn" data-mode="or" aria-pressed="true">L’une d’elles</button>
+            <button type="button" class="chip-btn" data-mode="and" aria-pressed="false">Toutes</button>
+          </div>
+          <button type="button" class="link-btn" id="cat-clear" hidden>Effacer le filtre</button>
+        </div>
+      </div>
+    </div>
+    <div class="listbar">
+      <p class="count" id="count" aria-live="polite"></p>
+      <div class="seg" id="view-mode" role="group" aria-label="Affichage de la liste">
+        <button type="button" class="chip-btn" data-view-mode="rows" aria-pressed="true">Liste</button>
+        <button type="button" class="chip-btn" data-view-mode="grid" aria-pressed="false">Grille</button>
+      </div>
+    </div>
     <div id="results" class="grid"></div>
     <div id="empty" class="empty" hidden></div>
     <div class="foot">
@@ -359,7 +400,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           <button type="button" class="link-btn" id="photo-change">Changer</button>
           <button type="button" class="link-btn" id="photo-remove">Retirer</button>
         </div>
-        <a id="photo-web" class="link-btn" href="https://www.google.com/search?tbm=isch&amp;q=carte+Pok%C3%A9mon" target="_blank" rel="noopener noreferrer">Chercher la photo sur internet</a>
+        <a id="photo-web" class="link-btn" href="https://www.google.com/search?btnI=1&amp;q=cardmarket" target="_blank" rel="noopener noreferrer">Ouvrir sur Cardmarket</a>
         <p class="err" id="photo-err" role="alert" hidden></p>
       </div>
 
@@ -384,6 +425,12 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           <input id="f-prix" class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="24,90" aria-describedby="prix-hint prix-err">
           <p class="hint" id="prix-hint">Votre repère d’achat, en euros.</p>
           <p class="err" id="prix-err" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-max">J’enchéris jusqu’à (€)</label>
+          <input id="f-max" class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="20" aria-describedby="max-hint max-err">
+          <p class="hint" id="max-hint">Facultatif. Votre limite en vente aux enchères ; sinon le prix conseillé sert de repère.</p>
+          <p class="err" id="max-err" hidden></p>
         </div>
         <div class="field">
           <label for="f-lieu">Où l’acheter</label>
@@ -448,7 +495,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     db: null,
     filter: 'all', openId: null, openerId: null, confirmDelete: false, busy: false, sheetSig: '',
     editingId: null, saving: false, photoBlob: null, photoPreview: null, removePhoto: false, remoteUrl: null, photoSource: null, shared: null,
-    formCats: new Set(), cats: new Set(), catMode: 'or'
+    formCats: new Set(), cats: new Set(), catMode: 'or', todo: new Set(), bid: '', rows: true
   };
 
   /* ---------- Stockage dans le téléphone (IndexedDB) ---------- */
@@ -530,6 +577,22 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     return e;
   }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  /* Date du prix : saisie à l'enregistrement, ou relevée dans les notes (« Prix relevé le 11/11/2026 »). */
+  function priceDate(c) {
+    if (c.prixDate) return Number(c.prixDate);
+    var m = /Prix relev[ée] le (\d{2})\/(\d{2})\/(\d{4})/.exec(c.notes || '');
+    return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() : null;
+  }
+  function priceAgeDays(c) { var d = priceDate(c); return d ? Math.max(0, Math.floor((Date.now() - d) / 86400000)) : null; }
+  function isOldPrice(c) { var a = priceAgeDays(c); return c.prix != null && a != null && a > 30; }
+  function priceDateText(c) {
+    if (c.prix == null) return '';
+    var d = priceDate(c), a = priceAgeDays(c);
+    if (!d) return 'Date du prix inconnue';
+    var when = a === 0 ? 'aujourd’hui' : a === 1 ? 'hier' : 'il y a ' + a + ' jours';
+    return 'Prix relevé le ' + new Date(d).toLocaleDateString('fr-FR') + ' (' + when + ')' + (a > 30 ? ' · à vérifier' : '');
+  }
+  function feeValue() { try { var v = Number(String(localStorage.getItem('carnet-frais') || '0').replace(',', '.')); return isFinite(v) && v >= 0 ? v : 0; } catch (e) { return 0; } }
   function photoSrc(c) { return c.photoBlob ? blobUrl(c) : (c.photoUrl || null); }
   function plural(n, one, many) { return n > 1 ? many : one; }
   var toastTimer = null;
@@ -667,7 +730,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     state.cards.forEach(function (c) { (c.categories || []).forEach(function (s) { var k = norm(s); counts[k] = (counts[k] || 0) + 1; }); });
     return allCategories().filter(function (name) { return counts[norm(name)]; }).map(function (name) { return { name: name, n: counts[norm(name)] }; });
   }
+  function updateCatToggle() {
+    var open = !$('cat-body').hidden;
+    $('cat-toggle').textContent = 'Filtrer par catégorie' + (state.cats.size ? ' (' + state.cats.size + ' active' + (state.cats.size > 1 ? 's' : '') + ')' : '') + (open ? ' ▴' : ' ▾');
+    $('cat-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
   function updateCatControls() {
+    updateCatToggle();
     $('cat-mode').hidden = state.cats.size < 2;
     $('cat-clear').hidden = !state.cats.size;
     document.querySelectorAll('#cat-mode .chip-btn').forEach(function (b) {
@@ -712,6 +781,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         return state.catMode === 'and' ? sel.every(has) : sel.some(has);
       });
     }
+    if (state.todo.size) {
+      list = list.filter(function (c) {
+        if (state.todo.has('photo') && photoSrc(c)) return false;
+        if (state.todo.has('prix') && c.prix != null) return false;
+        return true;
+      });
+    }
     function byRecent(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }
     if (!terms.length) return list.sort(byRecent);
     list = list.filter(function (c) {
@@ -735,8 +811,12 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       ? h('span', { class: 't-price', text: eur.format(c.prix) })
       : h('span', { class: 't-price price-na', text: 'Prix à saisir' });
     return h('button', { type: 'button', class: 'tile', 'data-id': c.id, onclick: function () { openSheet(c.id); } },
-      photoBox(c, badge), h('span', { class: 't-name', text: c.nom }), sub,
-      c.categories && c.categories.length ? tagsEl(c.categories, 3) : null, price);
+      photoBox(c, badge),
+      h('span', { class: 't-info' }, h('span', { class: 't-name', text: c.nom }), sub,
+        c.categories && c.categories.length ? tagsEl(c.categories, 3) : null),
+      h('span', { class: 't-pricebox' }, price,
+        c.prixMax != null ? h('span', { class: 't-max', text: 'max ' + eur.format(c.prixMax) }) : null,
+        isOldPrice(c) ? h('span', { class: 't-old', text: 'prix ancien' }) : null));
   }
   function renderSummary() {
     var s = $('summary');
@@ -764,6 +844,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     box.hidden = true;
     box.replaceChildren();
     $('count').textContent = '';
+    $('todo-filter').hidden = !(state.loaded && state.cards.length);
     if (state.dbOff) {
       showEmpty('Carnet indisponible', 'Le navigateur bloque l’enregistrement des cartes sur ce téléphone. Quittez la navigation privée ou autorisez le stockage du site, puis rouvrez l’application.');
       return;
@@ -784,11 +865,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     var q = $('q').value.trim();
     if (!list.length) {
       if (q) showEmpty('Aucun résultat', 'Aucune carte ne correspond à « ' + q + ' ».', 'Ajouter « ' + q + ' »', function () { startNew(q); });
-      else showEmpty('Rien dans cette liste', state.cats.size ? 'Aucune carte ne correspond à ces filtres. Changez ou effacez les catégories choisies.' : 'Aucune carte n’a ce statut pour le moment.');
+      else showEmpty('Rien dans cette liste', state.todo.size && !state.cats.size ? 'Aucune carte ne correspond : tout est complété pour ce filtre.' : state.cats.size || state.todo.size ? 'Aucune carte ne correspond à ces filtres. Changez ou effacez les filtres choisis.' : 'Aucune carte n’a ce statut pour le moment.');
       return;
     }
+    var todoTxt = state.todo.size ? ' · ' + Array.from(state.todo).map(function (t) { return t === 'photo' ? 'sans photo' : 'sans prix'; }).join(' + ') : '';
     var catTxt = state.cats.size ? ' · ' + Array.from(state.cats).join(state.catMode === 'and' ? ' + ' : ' ou ') : '';
-    $('count').textContent = list.length + ' ' + plural(list.length, 'carte', 'cartes') + catTxt;
+    $('count').textContent = list.length + ' ' + plural(list.length, 'carte', 'cartes') + catTxt + todoTxt;
+    res.classList.toggle('rows', state.rows);
     list.forEach(function (c) { res.append(tile(c)); });
   }
   function renderExport() {
@@ -808,6 +891,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   /* ---------- Fiche ---------- */
   function openSheet(id) {
     state.openId = id;
+    state.bid = '';
     state.openerId = id;
     state.confirmDelete = false;
     state.sheetSig = '';
@@ -816,22 +900,25 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     document.documentElement.style.overflow = 'hidden';
     $('sheet-close').focus();
   }
-  function closeSheet() {
+  function closeSheet(skipFocus) {
     var opener = state.openerId;
     $('sheet').hidden = true;
     state.openId = null;
     state.confirmDelete = false;
     state.sheetSig = '';
     document.documentElement.style.overflow = '';
-    if (opener) {
+    if (skipFocus === true) return;
+    if (currentView() === 'rechercher' && $('q')) { $('q').focus(); $('q').select(); }
+    else if (opener) {
       var t = document.querySelector('.tile[data-id="' + opener + '"]');
       if (t) t.focus();
     }
   }
   /* Recherche d'images sur internet pour retrouver la photo d'une carte. */
   function webSearchUrl(nom, serie, numero) {
-    var q = [nom, serie, numero, 'carte Pokémon'].map(function (s) { return String(s || '').trim(); }).filter(Boolean).join(' ');
-    return 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q);
+    var q = [nom, serie, numero, 'cardmarket'].map(function (s) { return String(s || '').trim(); }).filter(Boolean).join(' ');
+    /* btnI = « J'ai de la chance » : Google ouvre directement le premier résultat. */
+    return 'https://www.google.com/search?btnI=1&q=' + encodeURIComponent(q);
   }
   function renderSheet(force) {
     if (!state.openId) return;
@@ -861,6 +948,34 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       h('span', { class: 'k', text: 'Prix conseillé' }),
       c.prix != null ? h('strong', { class: 'price-big', text: eur.format(c.prix) }) : h('strong', { class: 'price-big na', text: 'Non renseigné' }));
 
+    var dateTxt = priceDateText(c);
+    var dateEl = dateTxt ? h('p', { class: 'price-date' + (isOldPrice(c) ? ' old' : ''), text: dateTxt }) : null;
+    var verdict = h('div', { class: 'verdict', id: 'bid-out', 'aria-live': 'polite' });
+    var bidIn = h('input', { id: 'bid-in', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'ex. 12,50', value: state.bid });
+    var feeIn = h('input', { id: 'bid-fee', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: String(feeValue()).replace('.', ',') });
+    function refreshVerdict() {
+      state.bid = bidIn.value;
+      try { localStorage.setItem('carnet-frais', feeIn.value); } catch (e) { /* facultatif */ }
+      var ref = c.prixMax != null ? c.prixMax : c.prix;
+      var refName = c.prixMax != null ? 'votre maximum' : 'le prix conseillé';
+      var bid = parsePrice(bidIn.value), fee = parsePrice(feeIn.value);
+      verdict.className = 'verdict';
+      if (ref == null) { verdict.textContent = 'Aucun prix ni maximum enregistré pour cette carte.'; return; }
+      if (!bidIn.value.trim() || !bid.ok || bid.val == null) { verdict.textContent = 'Tapez le prix de l’enchère pour le comparer à ' + refName + ' (' + eur.format(ref) + ').'; return; }
+      var pct = fee.ok && fee.val != null ? fee.val : 0;
+      var total = Math.round(bid.val * (1 + pct / 100) * 100) / 100;
+      var feeNote = pct ? ' avec ' + String(pct).replace('.', ',') + ' % de frais' : '';
+      if (total <= ref) { verdict.className = 'verdict ok'; verdict.textContent = '✓ OK : ' + eur.format(total) + feeNote + ', sous ' + refName + ' (' + eur.format(ref) + '), il reste ' + eur.format(Math.round((ref - total) * 100) / 100) + '.'; }
+      else { verdict.className = 'verdict bad'; verdict.textContent = '✕ Trop cher : ' + eur.format(total) + feeNote + ', soit ' + eur.format(Math.round((total - ref) * 100) / 100) + ' de plus que ' + refName + ' (' + eur.format(ref) + ').'; }
+    }
+    bidIn.addEventListener('input', refreshVerdict);
+    feeIn.addEventListener('input', refreshVerdict);
+    var bidBox = h('div', { class: 'bid' },
+      h('div', { class: 'bid-row' },
+        h('div', { class: 'field' }, h('label', { for: 'bid-in', text: 'Enchère en cours (€)' }), bidIn),
+        h('div', { class: 'field' }, h('label', { for: 'bid-fee', text: 'Frais en plus (%)' }), feeIn)),
+      verdict);
+    refreshVerdict();
     var details = h('dl', { class: 'details' });
     if (c.lieu) {
       var dd = h('dd');
@@ -879,7 +994,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       text: acquise ? 'Remettre à acheter' : 'Marquer comme acquise', onclick: function () { toggleStatus(c); }
     }));
     actions.append(h('button', { type: 'button', id: 'sheet-edit', class: 'btn btn-ghost', text: 'Modifier', onclick: function () { startEdit(c); } }));
-    actions.append(h('a', { id: 'sheet-web', class: 'btn btn-ghost', href: webSearchUrl(c.nom, c.serie, c.numero), target: '_blank', rel: 'noopener noreferrer', text: 'Chercher sur internet' }));
+    actions.append(h('a', { id: 'sheet-web', class: 'btn btn-ghost', href: webSearchUrl(c.nom, c.serie, c.numero), target: '_blank', rel: 'noopener noreferrer', text: 'Ouvrir sur Cardmarket' }));
     if (state.confirmDelete) {
       actions.append(h('div', { class: 'confirm' },
         h('p', { text: 'Supprimer « ' + c.nom + ' » du carnet ? Cette action est définitive.' }),
@@ -896,6 +1011,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       h('span', { class: 'status' + (acquise ? ' ok' : ''), text: acquise ? 'Acquise' : 'À acheter' }),
       c.categories && c.categories.length ? tagsEl(c.categories, 12) : null,
       priceBox,
+      dateEl,
+      bidBox,
       details.children.length ? details : null,
       actions].filter(Boolean));
     if (focusedId) {
@@ -964,8 +1081,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     state.formCats = new Set();
     renderFormCats();
     state.editingId = null;
-    ['nom-err', 'prix-err', 'form-err', 'photo-err'].forEach(function (id) { showErr(id, ''); });
-    ['f-nom', 'f-prix'].forEach(function (id) { $(id).removeAttribute('aria-invalid'); });
+    ['nom-err', 'prix-err', 'max-err', 'form-err', 'photo-err'].forEach(function (id) { showErr(id, ''); });
+    ['f-nom', 'f-prix', 'f-max'].forEach(function (id) { $(id).removeAttribute('aria-invalid'); });
     $('add-eyebrow').textContent = 'Nouvelle carte';
     $('h-add').textContent = 'Ajouter une carte';
     $('save').textContent = 'Enregistrer la carte';
@@ -982,13 +1099,14 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     setTimeout(function () { $('f-nom').focus(); }, 50);
   }
   function startEdit(c) {
-    closeSheet();
+    closeSheet(true);
     resetForm();
     state.editingId = c.id;
     $('f-nom').value = c.nom || '';
     $('f-serie').value = c.serie || '';
     $('f-num').value = c.numero || '';
     $('f-prix').value = c.prix != null ? String(c.prix).replace('.', ',') : '';
+    $('f-max').value = c.prixMax != null ? String(c.prixMax).replace('.', ',') : '';
     $('f-lieu').value = c.lieu || '';
     $('f-notes').value = c.notes || '';
     state.formCats = new Set((c.categories || []).map(canonCat));
@@ -1010,13 +1128,15 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   async function saveCard(ev) {
     ev.preventDefault();
     if (state.saving) return;
-    showErr('nom-err', ''); showErr('prix-err', ''); showErr('form-err', '');
-    $('f-nom').removeAttribute('aria-invalid'); $('f-prix').removeAttribute('aria-invalid');
+    showErr('nom-err', ''); showErr('prix-err', ''); showErr('max-err', ''); showErr('form-err', '');
+    $('f-nom').removeAttribute('aria-invalid'); $('f-prix').removeAttribute('aria-invalid'); $('f-max').removeAttribute('aria-invalid');
     var nom = $('f-nom').value.trim();
     var price = parsePrice($('f-prix').value);
+    var pmax = parsePrice($('f-max').value);
     var bad = null;
     if (!nom) { showErr('nom-err', 'Indiquez le nom de la carte.'); $('f-nom').setAttribute('aria-invalid', 'true'); bad = bad || $('f-nom'); }
     if (!price.ok) { showErr('prix-err', 'Saisissez un prix en euros, par exemple 24,90.'); $('f-prix').setAttribute('aria-invalid', 'true'); bad = bad || $('f-prix'); }
+    if (!pmax.ok) { showErr('max-err', 'Saisissez un montant en euros, par exemple 20.'); $('f-max').setAttribute('aria-invalid', 'true'); bad = bad || $('f-max'); }
     if (bad) { bad.focus(); return; }
     if (!state.db) { showErr('form-err', 'Le navigateur bloque l’enregistrement sur ce téléphone. Quittez la navigation privée ou autorisez le stockage du site.'); return; }
 
@@ -1037,6 +1157,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         serie: $('f-serie').value.trim(),
         numero: $('f-num').value.trim(),
         prix: price.val,
+        prixMax: pmax.val,
+        prixDate: price.val == null ? null : (ex && ex.prix === price.val ? (priceDate(ex) || Date.now()) : Date.now()),
         lieu: $('f-lieu').value.trim(),
         notes: $('f-notes').value.trim(),
         categories: allCategories().filter(function (n) { return state.formCats.has(n); }),
@@ -1070,9 +1192,9 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   async function exportCsv() {
-    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes']];
+    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes', 'J’enchéris jusqu’à (€)', 'Date du prix']];
     state.cards.slice().sort(function (a, b) { return norm(a.nom).localeCompare(norm(b.nom)); }).forEach(function (c) {
-      rows.push([c.nom, c.serie, c.numero, c.prix != null ? String(c.prix).replace('.', ',') : '', c.lieu, c.statut === 'acquise' ? 'Acquise' : 'À acheter', (c.categories || []).join(' | '), c.notes]);
+      rows.push([c.nom, c.serie, c.numero, c.prix != null ? String(c.prix).replace('.', ',') : '', c.lieu, c.statut === 'acquise' ? 'Acquise' : 'À acheter', (c.categories || []).join(' | '), c.notes, c.prixMax != null ? String(c.prixMax).replace('.', ',') : '', priceDate(c) && c.prix != null ? new Date(priceDate(c)).toLocaleDateString('fr-FR') : '']);
     });
     var data = '﻿' + rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
     try {
@@ -1155,19 +1277,32 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         if (typeof r.photo === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(r.photo)) {
           blob = await (await fetch(r.photo)).blob();
         }
+        var rid = /^[A-Za-z0-9_-]{1,60}$/.test(String(r.id || '')) ? String(r.id) : newId();
+        /* Fusion : un champ vide dans le fichier ne remplace jamais ce que le carnet contient déjà. */
+        var ex = await state.db.get(rid);
+        var fileUrl = typeof r.photoUrl === 'string' && /^https:\/\/(assets\.tcgdex\.net|product-images\.s3\.cardmarket\.com)\//.test(r.photoUrl) ? r.photoUrl : null;
+        var keepBlob = blob || (ex && ex.photoBlob) || null;
+        var fprix = typeof r.prix === 'number' && isFinite(r.prix) && r.prix >= 0 ? r.prix : null;
+        var prix = fprix != null ? fprix : (ex && ex.prix != null ? ex.prix : null);
+        var fmax = typeof r.prixMax === 'number' && isFinite(r.prixMax) && r.prixMax >= 0 ? r.prixMax : null;
+        var fcats = cleanCats(r.categories);
+        var fdate = Number(r.prixDate) > 0 ? Number(r.prixDate) : null;
+        var pdate = prix == null ? null : (fdate || (ex && ex.prix === prix ? (ex.prixDate || null) : null));
         await state.db.put({
-          id: /^[A-Za-z0-9_-]{1,60}$/.test(String(r.id || '')) ? String(r.id) : newId(),
+          id: rid,
           nom: cleanStr(r.nom),
-          serie: cleanStr(r.serie),
-          numero: cleanStr(r.numero),
-          prix: typeof r.prix === 'number' && isFinite(r.prix) && r.prix >= 0 ? r.prix : null,
-          lieu: cleanStr(r.lieu),
-          notes: cleanStr(r.notes),
-          categories: cleanCats(r.categories),
-          statut: r.statut === 'acquise' ? 'acquise' : 'a-acheter',
-          photoBlob: blob,
-          photoUrl: !blob && typeof r.photoUrl === 'string' && /^https:\/\/(assets\.tcgdex\.net|product-images\.s3\.cardmarket\.com)\//.test(r.photoUrl) ? r.photoUrl : null,
-          createdAt: Number(r.createdAt) || Date.now(),
+          serie: cleanStr(r.serie) || (ex && ex.serie) || '',
+          numero: cleanStr(r.numero) || (ex && ex.numero) || '',
+          prix: prix,
+          prixMax: fmax != null ? fmax : (ex && ex.prixMax != null ? ex.prixMax : null),
+          prixDate: pdate,
+          lieu: cleanStr(r.lieu) || (ex && ex.lieu) || '',
+          notes: cleanStr(r.notes) || (ex && ex.notes) || '',
+          categories: fcats.length ? fcats : ((ex && ex.categories) || []),
+          statut: (r.statut === 'acquise' || (ex && ex.statut === 'acquise')) ? 'acquise' : 'a-acheter',
+          photoBlob: keepBlob,
+          photoUrl: keepBlob ? null : (fileUrl || (ex && ex.photoUrl) || null),
+          createdAt: ex && ex.createdAt ? ex.createdAt : (Number(r.createdAt) || Date.now()),
           updatedAt: Date.now()
         });
         n++;
@@ -1523,8 +1658,9 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     t.addEventListener('click', function () {
       var v = t.getAttribute('data-view');
       if (v === 'ajouter' && currentView() !== 'ajouter') resetForm();
-      if (state.openId) closeSheet();
+      if (state.openId) closeSheet(true);
       go(v);
+      if (v === 'rechercher') { $('q').focus(); $('q').select(); }
     });
   });
   document.querySelectorAll('.chip-btn[data-filter]').forEach(function (b) {
@@ -1533,6 +1669,29 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   document.querySelectorAll('#cat-mode .chip-btn').forEach(function (b) {
     b.addEventListener('click', function () { state.catMode = b.getAttribute('data-mode'); updateCatControls(); renderResults(); });
   });
+  document.querySelectorAll('#todo-chips .chip-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-todo');
+      if (state.todo.has(k)) state.todo.delete(k); else state.todo.add(k);
+      b.setAttribute('aria-pressed', state.todo.has(k) ? 'true' : 'false');
+      renderResults();
+    });
+  });
+  try { state.rows = localStorage.getItem('carnet-vue') !== 'grid'; } catch (e) { /* facultatif */ }
+  function syncViewMode() {
+    document.querySelectorAll('#view-mode .chip-btn').forEach(function (b) {
+      b.setAttribute('aria-pressed', (b.getAttribute('data-view-mode') === 'rows') === state.rows ? 'true' : 'false');
+    });
+  }
+  syncViewMode();
+  document.querySelectorAll('#view-mode .chip-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.rows = b.getAttribute('data-view-mode') === 'rows';
+      try { localStorage.setItem('carnet-vue', state.rows ? 'rows' : 'grid'); } catch (e) { /* facultatif */ }
+      syncViewMode(); renderResults();
+    });
+  });
+  $('cat-toggle').addEventListener('click', function () { $('cat-body').hidden = !$('cat-body').hidden; updateCatToggle(); });
   $('cat-clear').addEventListener('click', function () { clearCatFilter(); renderResults(); });
   $('f-cat-add').addEventListener('click', addCustomCat);
   $('f-cat-new').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addCustomCat(); } });
@@ -1593,6 +1752,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     state.loaded = true;
     render();
     handleShared().catch(function () { /* facultatif */ });
+    if (currentView() === 'rechercher' && !/partage=1/.test(location.search)) { try { $('q').focus({ preventScroll: true }); } catch (e) { /* facultatif */ } }
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* facultatif */ }
   }).catch(function () {
     state.db = null;
