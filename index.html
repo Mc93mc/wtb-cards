@@ -149,6 +149,7 @@ textarea.input { resize: vertical; min-height: 92px; }
 .listbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 10px; }
 .listbar .count { margin: 0; }
 .t-info, .t-pricebox { display: contents; }
+.t-src { font-size: 12px; color: var(--muted); }
 .t-max { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .t-old { font-size: 12px; color: var(--danger); }
 .grid.rows { grid-template-columns: 1fr; gap: 8px; }
@@ -426,6 +427,16 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           <p class="hint" id="prix-hint">Votre repère d’achat, en euros.</p>
           <p class="err" id="prix-err" hidden></p>
         </div>
+        <div class="row2">
+          <div class="field">
+            <label for="f-psrc">Prix fixé par</label>
+            <select id="f-psrc" class="input"><option value="">Moi</option><option value="zebradex">Zebradex</option></select>
+          </div>
+          <div class="field">
+            <label for="f-pdate">Mis à jour le</label>
+            <input id="f-pdate" class="input" type="date">
+          </div>
+        </div>
         <div class="field">
           <label for="f-max">J’enchéris jusqu’à (€)</label>
           <input id="f-max" class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="20" aria-describedby="max-hint max-err">
@@ -587,12 +598,22 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   function isOldPrice(c) { var a = priceAgeDays(c); return c.prix != null && a != null && a > 30; }
   function priceDateText(c) {
     if (c.prix == null) return '';
+    var who = c.prixSource === 'zebradex' ? 'Prix Zebradex' : 'Votre prix';
     var d = priceDate(c), a = priceAgeDays(c);
-    if (!d) return 'Date du prix inconnue';
+    if (!d) return who + ' · date de mise à jour inconnue';
     var when = a === 0 ? 'aujourd’hui' : a === 1 ? 'hier' : 'il y a ' + a + ' jours';
-    return 'Prix relevé le ' + new Date(d).toLocaleDateString('fr-FR') + ' (' + when + ')' + (a > 30 ? ' · à vérifier' : '');
+    return who + ' · mis à jour le ' + new Date(d).toLocaleDateString('fr-FR') + ' (' + when + ')' + (a > 30 ? ' · à vérifier' : '');
   }
-  function feeValue() { try { var v = Number(String(localStorage.getItem('carnet-frais') || '0').replace(',', '.')); return isFinite(v) && v >= 0 ? v : 0; } catch (e) { return 0; } }
+  function toInputDate(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function fromInputDate(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12).getTime() : null;
+  }
+  function feeValue() { try { var v = Number(String(localStorage.getItem('carnet-frais-eur') || '0').replace(',', '.')); return isFinite(v) && v >= 0 ? v : 0; } catch (e) { return 0; } }
   function photoSrc(c) { return c.photoBlob ? blobUrl(c) : (c.photoUrl || null); }
   function plural(n, one, many) { return n > 1 ? many : one; }
   var toastTimer = null;
@@ -815,6 +836,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       h('span', { class: 't-info' }, h('span', { class: 't-name', text: c.nom }), sub,
         c.categories && c.categories.length ? tagsEl(c.categories, 3) : null),
       h('span', { class: 't-pricebox' }, price,
+        c.prix != null && c.prixSource === 'zebradex' ? h('span', { class: 't-src', text: 'Zebradex' }) : null,
         c.prixMax != null ? h('span', { class: 't-max', text: 'max ' + eur.format(c.prixMax) }) : null,
         isOldPrice(c) ? h('span', { class: 't-old', text: 'prix ancien' }) : null));
   }
@@ -955,16 +977,16 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     var feeIn = h('input', { id: 'bid-fee', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: String(feeValue()).replace('.', ',') });
     function refreshVerdict() {
       state.bid = bidIn.value;
-      try { localStorage.setItem('carnet-frais', feeIn.value); } catch (e) { /* facultatif */ }
+      try { localStorage.setItem('carnet-frais-eur', feeIn.value); } catch (e) { /* facultatif */ }
       var ref = c.prixMax != null ? c.prixMax : c.prix;
       var refName = c.prixMax != null ? 'votre maximum' : 'le prix conseillé';
       var bid = parsePrice(bidIn.value), fee = parsePrice(feeIn.value);
       verdict.className = 'verdict';
       if (ref == null) { verdict.textContent = 'Aucun prix ni maximum enregistré pour cette carte.'; return; }
       if (!bidIn.value.trim() || !bid.ok || bid.val == null) { verdict.textContent = 'Tapez le prix de l’enchère pour le comparer à ' + refName + ' (' + eur.format(ref) + ').'; return; }
-      var pct = fee.ok && fee.val != null ? fee.val : 0;
-      var total = Math.round(bid.val * (1 + pct / 100) * 100) / 100;
-      var feeNote = pct ? ' avec ' + String(pct).replace('.', ',') + ' % de frais' : '';
+      var ship = fee.ok && fee.val != null ? fee.val : 0;
+      var total = Math.round((bid.val + ship) * 100) / 100;
+      var feeNote = ship ? ' avec ' + eur.format(ship) + ' de livraison' : '';
       if (total <= ref) { verdict.className = 'verdict ok'; verdict.textContent = '✓ OK : ' + eur.format(total) + feeNote + ', sous ' + refName + ' (' + eur.format(ref) + '), il reste ' + eur.format(Math.round((ref - total) * 100) / 100) + '.'; }
       else { verdict.className = 'verdict bad'; verdict.textContent = '✕ Trop cher : ' + eur.format(total) + feeNote + ', soit ' + eur.format(Math.round((total - ref) * 100) / 100) + ' de plus que ' + refName + ' (' + eur.format(ref) + ').'; }
     }
@@ -973,7 +995,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     var bidBox = h('div', { class: 'bid' },
       h('div', { class: 'bid-row' },
         h('div', { class: 'field' }, h('label', { for: 'bid-in', text: 'Enchère en cours (€)' }), bidIn),
-        h('div', { class: 'field' }, h('label', { for: 'bid-fee', text: 'Frais en plus (%)' }), feeIn)),
+        h('div', { class: 'field' }, h('label', { for: 'bid-fee', text: 'Livraison en plus (€)' }), feeIn)),
       verdict);
     refreshVerdict();
     var details = h('dl', { class: 'details' });
@@ -1077,6 +1099,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
   function resetForm() {
     $('form').reset();
+    state.pdateInit = ''; state.srcTouched = false;
     clearPhotoState();
     state.formCats = new Set();
     renderFormCats();
@@ -1107,6 +1130,9 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     $('f-num').value = c.numero || '';
     $('f-prix').value = c.prix != null ? String(c.prix).replace('.', ',') : '';
     $('f-max').value = c.prixMax != null ? String(c.prixMax).replace('.', ',') : '';
+    $('f-psrc').value = c.prixSource === 'zebradex' ? 'zebradex' : '';
+    $('f-pdate').value = c.prix != null ? toInputDate(priceDate(c)) : '';
+    state.pdateInit = $('f-pdate').value; state.srcTouched = false;
     $('f-lieu').value = c.lieu || '';
     $('f-notes').value = c.notes || '';
     state.formCats = new Set((c.categories || []).map(canonCat));
@@ -1151,6 +1177,16 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       var photoUrl = ex ? (ex.photoUrl || null) : null;
       if (state.removePhoto || photoBlob) photoUrl = null;
       if (state.remoteUrl && !photoBlob) photoUrl = state.remoteUrl;
+      var exPrix = ex && ex.prix != null ? ex.prix : null;
+      var changed = price.val !== exPrix;
+      var dIn = $('f-pdate').value;
+      var pdate = null, psrc = null;
+      if (price.val != null) {
+        if (dIn && dIn !== state.pdateInit) pdate = fromInputDate(dIn);
+        else if (!changed && ex) pdate = priceDate(ex);
+        else pdate = Date.now();
+        psrc = (changed && !state.srcTouched) ? null : ($('f-psrc').value === 'zebradex' ? 'zebradex' : null);
+      }
       var data = {
         id: ex ? ex.id : newId(),
         nom: nom,
@@ -1158,7 +1194,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         numero: $('f-num').value.trim(),
         prix: price.val,
         prixMax: pmax.val,
-        prixDate: price.val == null ? null : (ex && ex.prix === price.val ? (priceDate(ex) || Date.now()) : Date.now()),
+        prixDate: pdate,
+        prixSource: psrc,
         lieu: $('f-lieu').value.trim(),
         notes: $('f-notes').value.trim(),
         categories: allCategories().filter(function (n) { return state.formCats.has(n); }),
@@ -1192,9 +1229,9 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   async function exportCsv() {
-    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes', 'J’enchéris jusqu’à (€)', 'Date du prix']];
+    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes', 'J’enchéris jusqu’à (€)', 'Date du prix', 'Prix fixé par']];
     state.cards.slice().sort(function (a, b) { return norm(a.nom).localeCompare(norm(b.nom)); }).forEach(function (c) {
-      rows.push([c.nom, c.serie, c.numero, c.prix != null ? String(c.prix).replace('.', ',') : '', c.lieu, c.statut === 'acquise' ? 'Acquise' : 'À acheter', (c.categories || []).join(' | '), c.notes, c.prixMax != null ? String(c.prixMax).replace('.', ',') : '', priceDate(c) && c.prix != null ? new Date(priceDate(c)).toLocaleDateString('fr-FR') : '']);
+      rows.push([c.nom, c.serie, c.numero, c.prix != null ? String(c.prix).replace('.', ',') : '', c.lieu, c.statut === 'acquise' ? 'Acquise' : 'À acheter', (c.categories || []).join(' | '), c.notes, c.prixMax != null ? String(c.prixMax).replace('.', ',') : '', priceDate(c) && c.prix != null ? new Date(priceDate(c)).toLocaleDateString('fr-FR') : '', c.prix != null ? (c.prixSource === 'zebradex' ? 'Zebradex' : 'Moi') : '']);
     });
     var data = '﻿' + rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
     try {
@@ -1288,6 +1325,10 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         var fcats = cleanCats(r.categories);
         var fdate = Number(r.prixDate) > 0 ? Number(r.prixDate) : null;
         var pdate = prix == null ? null : (fdate || (ex && ex.prix === prix ? (ex.prixDate || null) : null));
+        var fsrc = r.prixSource === 'zebradex' ? 'zebradex' : null;
+        var psrc = prix == null ? null : (fprix != null
+          ? ((!r.prixSource && ex && ex.prix === fprix) ? (ex.prixSource || null) : fsrc)
+          : ((ex && ex.prixSource) || null));
         await state.db.put({
           id: rid,
           nom: cleanStr(r.nom),
@@ -1296,6 +1337,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           prix: prix,
           prixMax: fmax != null ? fmax : (ex && ex.prixMax != null ? ex.prixMax : null),
           prixDate: pdate,
+          prixSource: psrc,
           lieu: cleanStr(r.lieu) || (ex && ex.lieu) || '',
           notes: cleanStr(r.notes) || (ex && ex.notes) || '',
           categories: fcats.length ? fcats : ((ex && ex.categories) || []),
@@ -1719,6 +1761,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   $('sheet-close').addEventListener('click', closeSheet);
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeSheet(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.openId) closeSheet(); });
+  $('f-psrc').addEventListener('change', function () { state.srcTouched = true; });
   $('photo-web').addEventListener('click', function (e) {
     if (!$('f-nom').value.trim()) { e.preventDefault(); $('f-nom').focus(); return; }
     this.href = webSearchUrl($('f-nom').value, $('f-serie').value, $('f-num').value);
