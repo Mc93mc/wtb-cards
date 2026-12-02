@@ -186,6 +186,45 @@ textarea.input { resize: vertical; min-height: 92px; }
 .achat-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .achat-add .field { flex: 1 1 110px; }
 
+/* v17 : rappel, bilan, tri, priorité, historique, liste collée */
+.remind { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--danger); border-radius: var(--r-card); background: var(--danger-soft); }
+.remind p { font-weight: 600; }
+.bilan { margin-top: 8px; }
+.bilan > summary, .histo > summary, #paste-d > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 40px; display: flex; align-items: center; }
+#paste-d > summary { font-family: var(--font-display); font-size: 18px; color: var(--fg); }
+.bilan-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+.bilan-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--surface); border: 1px solid var(--line); }
+.bilan-item span { font-size: 12px; color: var(--muted); }
+.bilan-item strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.bilan-item em { font-size: 12px; font-style: normal; color: var(--muted); }
+.sortrow { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.sortrow label { font-size: 14px; font-weight: 600; }
+.sortrow .input { width: auto; min-height: 44px; flex: 1; max-width: 280px; }
+.t-star { color: #d99a00; }
+.t-trend { font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.t-trend.up { color: var(--danger); }
+.t-trend.down { color: var(--ok); }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.status.prio { border-color: #d99a00; color: #8a6200; background: #fff3cf; }
+:root[data-theme="dark"] .status.prio { color: #ffd66b; background: #4a3a10; border-color: #d99a00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .status.prio { color: #ffd66b; background: #4a3a10; border-color: #d99a00; } }
+.have { padding: 10px 14px; border-radius: var(--r-ctl); background: var(--accent-soft); font-size: 14px; font-weight: 600; }
+.trend { margin-top: -6px; font-size: 13px; font-weight: 600; }
+.trend.up { color: var(--danger); }
+.trend.down { color: var(--ok); }
+.histo ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.histo li { display: flex; justify-content: space-between; gap: 10px; }
+.histo li span:last-child { color: var(--muted); }
+.deal { color: var(--ok); font-size: 13px; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+#paste-d { display: block; }
+#paste-d > * + * { margin-top: 12px; }
+.paste-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.paste-list li { padding: 8px 10px; border-radius: 10px; background: var(--bg); }
+.paste-list li.bad { color: var(--danger); background: var(--danger-soft); }
+.paste-list li.skip { color: var(--muted); }
+
 /* Catégories */
 .cat-filter { margin-top: 16px; }
 .cat-filter .seg { margin-top: 8px; }
@@ -304,7 +343,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       <p class="eyebrow">Liste d’achat</p>
       <h1 id="h-search">Carnet de cartes</h1>
       <p class="summary" id="summary" aria-live="polite">Chargement…</p>
+      <details id="bilan" class="bilan" hidden>
+        <summary>Voir le bilan</summary>
+        <div class="bilan-body" id="bilan-body"></div>
+      </details>
     </header>
+
+    <div id="remind" class="remind" role="status" hidden></div>
 
     <label class="sr" for="q">Rechercher une carte</label>
     <div class="searchbox">
@@ -323,6 +368,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         <button type="button" class="chip-btn" data-todo="prix" aria-pressed="false">Sans prix</button>
       </div>
     </div>
+    <div class="cat-filter" id="flag-filter">
+      <p class="lbl" id="flag-lbl">Autres filtres</p>
+      <div class="seg" id="flag-chips" role="group" aria-labelledby="flag-lbl">
+        <button type="button" class="chip-btn" data-flag="prio" aria-pressed="false">★ Prioritaires</button>
+        <button type="button" class="chip-btn" data-flag="old" aria-pressed="false">Prix ancien (+30 j)</button>
+      </div>
+    </div>
     <div id="cat-filter" class="cat-filter" hidden>
       <button type="button" class="link-btn" id="cat-toggle" aria-expanded="false" aria-controls="cat-body">Filtrer par catégorie ▾</button>
       <div id="cat-body" hidden>
@@ -336,6 +388,18 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           <button type="button" class="link-btn" id="cat-clear" hidden>Effacer le filtre</button>
         </div>
       </div>
+    </div>
+    <div class="sortrow">
+      <label for="sort">Trier par</label>
+      <select id="sort" class="input">
+        <option value="recent">Ajout le plus récent</option>
+        <option value="prix-desc">Prix décroissant</option>
+        <option value="prix-asc">Prix croissant</option>
+        <option value="nom">Nom (A → Z)</option>
+        <option value="serie">Extension et numéro</option>
+        <option value="ancien">Prix le plus ancien d’abord</option>
+        <option value="prio">Prioritaires d’abord</option>
+      </select>
     </div>
     <div class="listbar">
       <p class="count" id="count" aria-live="polite"></p>
@@ -462,6 +526,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           <label for="f-lieu">Où l’acheter</label>
           <input id="f-lieu" class="input" type="text" autocomplete="off" placeholder="Site, boutique ou lien">
         </div>
+        <div class="field">
+          <label for="f-zebra">Lien Zebradex</label>
+          <input id="f-zebra" class="input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://zebradex.fr/…" aria-describedby="zebra-err">
+          <p class="hint">Facultatif. Page de la carte sur zebradex.fr, pour retrouver le prix moyen.</p>
+          <p class="err" id="zebra-err" hidden></p>
+        </div>
+        <label class="check"><input type="checkbox" id="f-prio"> Carte prioritaire ★</label>
         <div class="field" role="group" aria-labelledby="cat-form-lbl">
           <span class="lbl" id="cat-form-lbl">Catégories</span>
           <div class="seg cat-seg" id="f-cats"></div>
@@ -483,6 +554,21 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         </div>
       </div>
     </form>
+
+    <section id="paste" class="lookup" aria-label="Coller une liste de cartes" style="margin-top:28px">
+      <details id="paste-d">
+        <summary>Coller une liste de cartes</summary>
+        <p class="hint">Copiez des lignes depuis un tableur et collez-les ici : une carte par ligne. Colonnes séparées par une tabulation (copier-coller de tableur), un point-virgule ou « | ». Ordre sans en-têtes : Nom, Extension, Numéro, Prix, Catégories, Notes. Avec une première ligne d’en-têtes (Nom, Extension, Numéro, Prix, Catégories, Notes, Où l’acheter, Lien Zebradex), l’ordre est libre.</p>
+        <label class="sr" for="paste-in">Liste de cartes</label>
+        <textarea id="paste-in" class="input" rows="7" spellcheck="false" placeholder="Pikachu ex;Black Bolt (sv11B);170/086;20,37;SAR"></textarea>
+        <div class="foot-row">
+          <button type="button" class="btn btn-ghost" id="paste-go">Vérifier la liste</button>
+          <button type="button" class="btn btn-primary" id="paste-ok" hidden>Créer les cartes</button>
+        </div>
+        <p class="count" id="paste-status" aria-live="polite"></p>
+        <ul class="paste-list" id="paste-list"></ul>
+      </details>
+    </section>
   </section>
 </div>
 
@@ -505,6 +591,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       </button>
     </div>
     <div class="sheet-body" id="sheet-body"></div>
+    <input id="sheet-photo-file" class="sr" type="file" accept="image/*" tabindex="-1" aria-label="Photo de la carte">
   </div>
 </div>
 
@@ -521,7 +608,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     db: null,
     filter: 'all', openId: null, openerId: null, confirmDelete: false, busy: false, sheetSig: '',
     editingId: null, saving: false, photoBlob: null, photoPreview: null, removePhoto: false, remoteUrl: null, photoSource: null, shared: null,
-    formCats: new Set(), cats: new Set(), catMode: 'or', todo: new Set(), bid: '', rows: true
+    formCats: new Set(), cats: new Set(), catMode: 'or', todo: new Set(), flags: new Set(), sort: 'recent', fuzzy: false, pasteRows: [], bid: '', rows: true
   };
 
   /* ---------- Stockage dans le téléphone (IndexedDB) ---------- */
@@ -631,6 +718,53 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   function feeValue() { try { var v = Number(String(localStorage.getItem('carnet-frais-eur') || '0').replace(',', '.')); return isFinite(v) && v >= 0 ? v : 0; } catch (e) { return 0; } }
   function photoSrc(c) { return c.photoBlob ? blobUrl(c) : (c.photoUrl || null); }
   function plural(n, one, many) { return n > 1 ? many : one; }
+  /* Historique des prix : chaque ancien prix est gardé avec sa date. */
+  function histoOf(c) {
+    var l = Array.isArray(c.histo) ? c.histo.filter(function (e) { return e && typeof e.prix === 'number' && isFinite(e.prix); }) : [];
+    return l.sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+  }
+  function mergeHisto(a, b) {
+    var seen = {}, out = [];
+    a.concat(b).forEach(function (e) {
+      var k = e.prix + '|' + (e.date || 0);
+      if (!seen[k]) { seen[k] = 1; out.push({ prix: e.prix, date: e.date || null, source: e.source === 'zebradex' ? 'zebradex' : null }); }
+    });
+    return out.sort(function (x, y) { return (y.date || 0) - (x.date || 0); }).slice(0, 60);
+  }
+  function trendOf(c) {
+    if (c.prix == null) return null;
+    var l = histoOf(c);
+    if (!l.length || !l[0].prix) return null;
+    var pct = (c.prix - l[0].prix) / l[0].prix * 100;
+    return { prev: l[0], pct: pct, rounded: Math.round(pct) };
+  }
+  function trendLabel(t) { return t.rounded === 0 ? 'stable' : (t.rounded > 0 ? '↑ +' : '↓ −') + Math.abs(t.rounded) + ' %'; }
+  /* Lien Zebradex : champ à part (anciennement rangé dans « Où l'acheter »). */
+  var ZEBRA_RE = /https?:\/\/(?:www\.)?zebradex\.fr\/[^\s"'<>]+/i;
+  function zebraLink(c) {
+    var z = typeof c.zebradex === 'string' && ZEBRA_RE.test(c.zebradex) ? c.zebradex.match(ZEBRA_RE)[0] : '';
+    return z || (ZEBRA_RE.test(c.lieu || '') ? String(c.lieu).match(ZEBRA_RE)[0] : '');
+  }
+  function splitZebra(lieu) {
+    var t = String(lieu || '');
+    var m = t.match(ZEBRA_RE);
+    if (!m) return { zebra: '', lieu: t.trim() };
+    return { zebra: m[0], lieu: t.replace(m[0], ' ').replace(/\s+/g, ' ').replace(/^[\s,;|·-]+|[\s,;|·-]+$/g, '').trim() };
+  }
+  async function migrateZebra() {
+    if (!state.db) return;
+    var todo = state.cards.filter(function (c) { return !c.zebradex && ZEBRA_RE.test(c.lieu || ''); });
+    if (!todo.length) return;
+    for (var i = 0; i < todo.length; i++) {
+      var fresh = await state.db.get(todo[i].id);
+      if (!fresh || fresh.zebradex || !ZEBRA_RE.test(fresh.lieu || '')) continue;
+      var sp = splitZebra(fresh.lieu);
+      fresh.zebradex = sp.zebra;
+      fresh.lieu = sp.lieu;
+      await state.db.put(fresh);
+    }
+    await refresh();
+  }
   var toastTimer = null;
   function toast(msg) {
     var t = $('toast');
@@ -806,6 +940,55 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
 
   /* ---------- Recherche et liste ---------- */
+  function lev(a, b) {
+    if (a === b) return 0;
+    var m = a.length, n = b.length, i, j;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = [], cur = [];
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1));
+      var t = prev; prev = cur; cur = t;
+    }
+    return prev[n];
+  }
+  function hayOf(c) { return norm([c.nom, c.serie, c.numero, c.lieu, c.notes, (c.categories || []).join(' ')].join(' ')); }
+  /* « m2a-232 », « m2a232 » ou « m-p » : on essaie le mot tel quel, puis découpé en morceaux. */
+  function matchTerm(hay, t) {
+    if (hay.indexOf(t) !== -1) return true;
+    var parts = t.split(/[\-_\/.]+/).filter(Boolean);
+    if (parts.length < 2) { var m = t.match(/^(.*[a-z])(\d{1,3})$/); parts = m ? [m[1], m[2]] : []; }
+    return parts.length > 1 && parts.every(function (p) { return hay.indexOf(p) !== -1; });
+  }
+  /* Faute de frappe : un mot du nom, de l'extension ou de la catégorie est proche du mot tapé. */
+  function fuzzyTerm(c, t) {
+    if (t.length < 4) return false;
+    var tol = t.length >= 7 ? 2 : 1;
+    var words = norm([c.nom, c.serie, c.numero, (c.categories || []).join(' ')].join(' ')).split(/[\s()\-_\/.,]+/).filter(Boolean);
+    return words.some(function (w) { return lev(t, w) <= tol || (w.length > t.length && lev(t, w.slice(0, t.length)) <= tol); });
+  }
+  function cmpNum(x, y, dir) {
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return dir * (x - y);
+  }
+  function sortFn() {
+    var byRecent = function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); };
+    switch (state.sort) {
+      case 'prix-desc': return function (a, b) { return cmpNum(a.prix, b.prix, -1) || byRecent(a, b); };
+      case 'prix-asc': return function (a, b) { return cmpNum(a.prix, b.prix, 1) || byRecent(a, b); };
+      case 'nom': return function (a, b) { return norm(a.nom).localeCompare(norm(b.nom)) || byRecent(a, b); };
+      case 'serie': return function (a, b) {
+        return norm(a.serie).localeCompare(norm(b.serie)) || cmpNum(parseInt(a.numero, 10) || null, parseInt(b.numero, 10) || null, 1) || norm(a.nom).localeCompare(norm(b.nom));
+      };
+      case 'ancien': return function (a, b) { return cmpNum(a.prix != null ? priceDate(a) : null, b.prix != null ? priceDate(b) : null, 1) || byRecent(a, b); };
+      case 'prio': return function (a, b) { return (b.priorite ? 1 : 0) - (a.priorite ? 1 : 0) || byRecent(a, b); };
+      default: return byRecent;
+    }
+  }
   function visibleCards() {
     var terms = norm($('q').value).trim().split(/\s+/).filter(Boolean);
     var list = state.cards.filter(function (c) { return state.filter === 'all' || c.statut === state.filter; });
@@ -824,18 +1007,27 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         return true;
       });
     }
-    function byRecent(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }
-    if (!terms.length) return list.sort(byRecent);
-    list = list.filter(function (c) {
-      var hay = norm([c.nom, c.serie, c.numero, c.lieu, c.notes, (c.categories || []).join(' ')].join(' '));
-      return terms.every(function (t) { return hay.indexOf(t) !== -1; });
-    });
+    if (state.flags.size) {
+      list = list.filter(function (c) {
+        if (state.flags.has('prio') && !c.priorite) return false;
+        if (state.flags.has('old') && !isOldPrice(c)) return false;
+        return true;
+      });
+    }
+    state.fuzzy = false;
+    var sorter = sortFn();
+    if (!terms.length) return list.sort(sorter);
+    var found = list.filter(function (c) { var hay = hayOf(c); return terms.every(function (t) { return matchTerm(hay, t); }); });
+    if (!found.length) {
+      found = list.filter(function (c) { var hay = hayOf(c); return terms.every(function (t) { return matchTerm(hay, t) || fuzzyTerm(c, t); }); });
+      state.fuzzy = found.length > 0;
+    }
     function score(c) {
       var n = norm(c.nom);
       if (n.indexOf(terms[0]) === 0) return 2;
       return n.indexOf(terms[0]) !== -1 ? 1 : 0;
     }
-    return list.sort(function (a, b) { return score(b) - score(a) || byRecent(a, b); });
+    return found.sort(function (a, b) { return score(b) - score(a) || sorter(a, b); });
   }
   function tile(c) {
     var nAch = achatsOf(c).length;
@@ -849,12 +1041,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       : h('span', { class: 't-price price-na', text: 'Prix à saisir' });
     return h('button', { type: 'button', class: 'tile', 'data-id': c.id, onclick: function () { openSheet(c.id); } },
       photoBox(c, badge),
-      h('span', { class: 't-info' }, h('span', { class: 't-name', text: c.nom }), sub,
+      h('span', { class: 't-info' }, h('span', { class: 't-name' }, c.priorite ? h('span', { class: 't-star', 'aria-hidden': 'true', text: '★ ' }) : null, c.priorite ? h('span', { class: 'sr', text: 'Prioritaire : ' }) : null, c.nom), sub,
         c.categories && c.categories.length ? tagsEl(c.categories, 3) : null),
       h('span', { class: 't-pricebox' }, price,
         c.prix != null && c.prixSource === 'zebradex' ? h('span', { class: 't-src', text: 'Zebradex' }) : null,
         c.prixMax != null ? h('span', { class: 't-max', text: 'max ' + eur.format(c.prixMax) }) : null,
-        isOldPrice(c) ? h('span', { class: 't-old', text: 'prix ancien' }) : null));
+        isOldPrice(c) ? h('span', { class: 't-old', text: 'prix ancien' }) : null,
+        (function () { var t = trendOf(c); return t && t.rounded !== 0 ? h('span', { class: 't-trend ' + (t.rounded > 0 ? 'up' : 'down'), text: trendLabel(t) }) : null; })()));
   }
   function renderSummary() {
     var s = $('summary');
@@ -868,6 +1061,31 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     var txt = n + ' ' + plural(n, 'carte', 'cartes') + ' · ' + todo.length + ' à acheter';
     if (budget > 0) txt += ' · ' + eur.format(budget) + ' à prévoir';
     s.textContent = txt;
+  }
+  function renderBilan() {
+    var box = $('bilan');
+    box.hidden = !(state.loaded && state.cards.length);
+    if (box.hidden) return;
+    var spent = 0, n = 0, saved = 0, deals = 0;
+    state.cards.forEach(function (c) {
+      achatsOf(c).forEach(function (a) {
+        spent += a.prix; n++;
+        if (c.prix != null && a.prix < c.prix) { saved += c.prix - a.prix; deals++; }
+      });
+    });
+    var acq = state.cards.filter(function (c) { return c.statut === 'acquise'; }).length;
+    var todo = state.cards.filter(function (c) { return c.statut !== 'acquise'; });
+    var reste = todo.reduce(function (t, c) { return t + (c.prix || 0); }, 0);
+    var noPrice = todo.filter(function (c) { return c.prix == null; }).length;
+    var prio = todo.filter(function (c) { return c.priorite; });
+    var prioSum = prio.reduce(function (t, c) { return t + (c.prix || 0); }, 0);
+    function item(k, v, note) { return h('div', { class: 'bilan-item' }, h('span', { text: k }), h('strong', { text: v }), note ? h('em', { text: note }) : null); }
+    $('bilan-body').replaceChildren(
+      item('Dépensé', eur.format(spent), n + ' ' + plural(n, 'exemplaire acheté', 'exemplaires achetés')),
+      item('Cartes acquises', String(acq), 'sur ' + state.cards.length),
+      item('Reste à acheter', eur.format(reste), todo.length + ' ' + plural(todo.length, 'carte', 'cartes') + (noPrice ? ' dont ' + noPrice + ' sans prix' : '')),
+      item('★ Prioritaires', String(prio.length), prio.length ? eur.format(prioSum) + ' à prévoir' : 'à acheter'),
+      item('Bonnes affaires', String(deals), deals ? eur.format(Math.round(saved * 100) / 100) + ' sous le prix conseillé' : 'achats sous le prix conseillé'));
   }
   function showEmpty(title, text, btnLabel, btnFn) {
     var box = $('empty');
@@ -883,6 +1101,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     box.replaceChildren();
     $('count').textContent = '';
     $('todo-filter').hidden = !(state.loaded && state.cards.length);
+    $('flag-filter').hidden = !(state.loaded && state.cards.length);
     if (state.dbOff) {
       showEmpty('Carnet indisponible', 'Le navigateur bloque l’enregistrement des cartes sur ce téléphone. Quittez la navigation privée ou autorisez le stockage du site, puis rouvrez l’application.');
       return;
@@ -903,12 +1122,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     var q = $('q').value.trim();
     if (!list.length) {
       if (q) showEmpty('Aucun résultat', 'Aucune carte ne correspond à « ' + q + ' ».', 'Ajouter « ' + q + ' »', function () { startNew(q); });
-      else showEmpty('Rien dans cette liste', state.todo.size && !state.cats.size ? 'Aucune carte ne correspond : tout est complété pour ce filtre.' : state.cats.size || state.todo.size ? 'Aucune carte ne correspond à ces filtres. Changez ou effacez les filtres choisis.' : 'Aucune carte n’a ce statut pour le moment.');
+      else showEmpty('Rien dans cette liste', state.todo.size && !state.cats.size && !state.flags.size ? 'Aucune carte ne correspond : tout est complété pour ce filtre.' : state.cats.size || state.todo.size || state.flags.size ? 'Aucune carte ne correspond à ces filtres. Changez ou effacez les filtres choisis.' : 'Aucune carte n’a ce statut pour le moment.');
       return;
     }
     var todoTxt = state.todo.size ? ' · ' + Array.from(state.todo).map(function (t) { return t === 'photo' ? 'sans photo' : 'sans prix'; }).join(' + ') : '';
+    var flagTxt = state.flags.size ? ' · ' + Array.from(state.flags).map(function (t) { return t === 'prio' ? 'prioritaires' : 'prix ancien'; }).join(' + ') : '';
     var catTxt = state.cats.size ? ' · ' + Array.from(state.cats).join(state.catMode === 'and' ? ' + ' : ' ou ') : '';
-    $('count').textContent = list.length + ' ' + plural(list.length, 'carte', 'cartes') + catTxt + todoTxt;
+    $('count').textContent = list.length + ' ' + plural(list.length, 'carte', 'cartes') + catTxt + todoTxt + flagTxt + (state.fuzzy ? ' · résultats approchants pour « ' + q + ' »' : '');
     res.classList.toggle('rows', state.rows);
     list.forEach(function (c) { res.append(tile(c)); });
   }
@@ -919,6 +1139,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
   function render() {
     renderSummary();
+    renderBilan();
     renderCatFilter();
     renderResults();
     renderExport();
@@ -988,6 +1209,19 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
 
     var dateTxt = priceDateText(c);
     var dateEl = dateTxt ? h('p', { class: 'price-date' + (isOldPrice(c) ? ' old' : ''), text: dateTxt }) : null;
+    var tr = trendOf(c);
+    var trendEl = tr ? h('p', { class: 'trend ' + (tr.rounded > 0 ? 'up' : tr.rounded < 0 ? 'down' : ''), text: 'Tendance : ' + trendLabel(tr) + ' depuis le ' + (tr.prev.date ? new Date(tr.prev.date).toLocaleDateString('fr-FR') : 'précédent relevé') + ' (' + eur.format(tr.prev.prix) + ' → ' + eur.format(c.prix) + ')' }) : null;
+    var hist = histoOf(c);
+    var histEl = null;
+    if (hist.length) {
+      var hul = h('ul', null, h('li', null, h('span', { text: eur.format(c.prix != null ? c.prix : 0) + ' (actuel)' }), h('span', { text: c.prix != null ? (priceDate(c) ? new Date(priceDate(c)).toLocaleDateString('fr-FR') : 'date inconnue') : '' })));
+      hist.forEach(function (e) {
+        hul.append(h('li', null, h('span', { text: eur.format(e.prix) + (e.source === 'zebradex' ? ' · Zebradex' : '') }), h('span', { text: e.date ? new Date(e.date).toLocaleDateString('fr-FR') : 'date inconnue' })));
+      });
+      histEl = h('details', { class: 'histo', id: 'histo' }, h('summary', { text: 'Historique des prix (' + hist.length + ')' }), hul);
+    }
+    var owned = achatsOf(c);
+    var haveEl = owned.length ? h('p', { class: 'have', id: 'bid-have' }) : null;
     var verdict = h('div', { class: 'verdict', id: 'bid-out', 'aria-live': 'polite' });
     var bidIn = h('input', { id: 'bid-in', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'ex. 12,50', value: state.bid });
     var feeIn = h('input', { id: 'bid-fee', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: String(feeValue()).replace('.', ',') });
@@ -998,6 +1232,16 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       var refName = c.prixMax != null ? 'votre maximum' : 'le prix conseillé';
       var bid = parsePrice(bidIn.value), fee = parsePrice(feeIn.value);
       verdict.className = 'verdict';
+      if (haveEl) {
+        var st = achatStats(owned);
+        var haveTxt = 'Vous en avez déjà ' + st.n + ' : prix moyen ' + eur.format(st.avg) + (st.n > 1 ? ' (min ' + eur.format(st.min) + ', max ' + eur.format(st.max) + ')' : '') + '.';
+        if (bid.ok && bid.val != null && bidIn.value.trim()) {
+          var tot = Math.round((bid.val + (fee.ok && fee.val != null ? fee.val : 0)) * 100) / 100;
+          var gap = Math.round((tot - st.avg) * 100) / 100;
+          haveTxt += gap === 0 ? ' Cette enchère revient à votre moyenne.' : ' Cette enchère revient à ' + eur.format(Math.abs(gap)) + (gap < 0 ? ' de moins' : ' de plus') + ' que votre moyenne.';
+        }
+        haveEl.textContent = haveTxt;
+      }
       if (ref == null) { verdict.textContent = 'Aucun prix ni maximum enregistré pour cette carte.'; return; }
       if (!bidIn.value.trim() || !bid.ok || bid.val == null) { verdict.textContent = 'Tapez le prix de l’enchère pour le comparer à ' + refName + ' (' + eur.format(ref) + ').'; return; }
       var ship = fee.ok && fee.val != null ? fee.val : 0;
@@ -1012,9 +1256,10 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       h('div', { class: 'bid-row' },
         h('div', { class: 'field' }, h('label', { for: 'bid-in', text: 'Enchère en cours (€)' }), bidIn),
         h('div', { class: 'field' }, h('label', { for: 'bid-fee', text: 'Livraison en plus (€)' }), feeIn)),
-      verdict);
+      verdict, haveEl);
     refreshVerdict();
     var details = h('dl', { class: 'details' });
+    var zl = zebraLink(c);
     if (c.lieu) {
       var dd = h('dd');
       if (/^https?:\/\//i.test(c.lieu)) {
@@ -1032,6 +1277,9 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       text: acquise ? 'Remettre à acheter' : 'Marquer comme acquise', onclick: function () { toggleStatus(c); }
     }));
     actions.append(h('button', { type: 'button', id: 'sheet-edit', class: 'btn btn-ghost', text: 'Modifier', onclick: function () { startEdit(c); } }));
+    actions.append(h('button', { type: 'button', id: 'sheet-star', class: 'btn btn-ghost', disabled: state.busy, text: c.priorite ? '★ Retirer des prioritaires' : '☆ Marquer prioritaire', onclick: function () { patchCard(c.id, function (f) { f.priorite = !f.priorite; }, c.priorite ? 'Carte retirée des prioritaires.' : 'Carte marquée prioritaire.'); } }));
+    actions.append(h('button', { type: 'button', id: 'sheet-photo', class: 'btn btn-ghost', disabled: state.busy, text: src ? 'Changer la photo' : 'Ajouter une photo', onclick: function () { $('sheet-photo-file').click(); } }));
+    if (zl) actions.append(h('a', { id: 'sheet-zebra', class: 'btn btn-ghost', href: zl, target: '_blank', rel: 'noopener noreferrer', text: 'Ouvrir sur Zebradex' }));
     actions.append(h('a', { id: 'sheet-web', class: 'btn btn-ghost', href: webSearchUrl(c.nom, c.serie, c.numero), target: '_blank', rel: 'noopener noreferrer', text: 'Ouvrir sur Cardmarket' }));
     if (state.confirmDelete) {
       actions.append(h('div', { class: 'confirm' },
@@ -1046,10 +1294,12 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     $('sheet-body').replaceChildren.apply($('sheet-body'), [
       h('div', { class: 'holo' }, inner),
       h('div', { class: 'f-title' }, h('h2', { id: 'sheet-title', text: c.nom }), meta),
-      h('span', { class: 'status' + (acquise ? ' ok' : ''), text: acquise ? 'Acquise' : 'À acheter' }),
+      h('div', { class: 'pills' }, h('span', { class: 'status' + (acquise ? ' ok' : ''), text: acquise ? 'Acquise' : 'À acheter' }), c.priorite ? h('span', { class: 'status prio', text: '★ Prioritaire' }) : null),
       c.categories && c.categories.length ? tagsEl(c.categories, 12) : null,
       priceBox,
       dateEl,
+      trendEl,
+      histEl,
       bidBox,
       acquise || achatsOf(c).length ? achatsBox(c) : null,
       details.children.length ? details : null,
@@ -1104,7 +1354,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           saveAchats(c, function (l) { l.splice(i, 1); return l; }, 'Achat retiré.');
         });
         ul.append(h('li', null,
-          h('span', null, h('strong', { text: eur.format(a.prix) }), a.date ? h('span', { class: 'when', text: ' · ' + new Date(a.date).toLocaleDateString('fr-FR') }) : null),
+          h('span', null, h('strong', { text: eur.format(a.prix) }), a.date ? h('span', { class: 'when', text: ' · ' + new Date(a.date).toLocaleDateString('fr-FR') }) : null,
+            c.prix != null && a.prix < c.prix ? h('span', { class: 'deal', text: ' · ✓ ' + eur.format(Math.round((c.prix - a.prix) * 100) / 100) + ' sous le prix conseillé' }) : null),
           del));
       });
       box.append(ul);
@@ -1129,6 +1380,25 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       h('div', { class: 'field' }, h('label', { for: 'ach-prix', text: 'Prix payé (€)' }), pIn),
       h('div', { class: 'field' }, h('label', { for: 'ach-date', text: 'Acheté le' }), dIn)), err, add);
     return box;
+  }
+  async function patchCard(id, mutate, okMsg, errMsg) {
+    if (!state.db || state.busy) return false;
+    state.busy = true; renderSheet(true);
+    try {
+      var fresh = await state.db.get(id);
+      if (!fresh) throw new Error('missing');
+      mutate(fresh);
+      fresh.updatedAt = Date.now();
+      await state.db.put(fresh);
+      await refresh();
+      if (okMsg) toast(okMsg);
+      return true;
+    } catch (e) {
+      toast(errMsg || (e && e.name === 'QuotaExceededError' ? 'Le téléphone n’a plus assez d’espace. Libérez de la place, puis réessayez.' : 'Impossible de modifier la carte. Réessayez dans un instant.'));
+      return false;
+    } finally {
+      state.busy = false; renderSheet(true);
+    }
   }
   async function toggleStatus(c) {
     if (!state.db || state.busy) return;
@@ -1194,7 +1464,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     state.formCats = new Set();
     renderFormCats();
     state.editingId = null;
-    ['nom-err', 'prix-err', 'max-err', 'form-err', 'photo-err'].forEach(function (id) { showErr(id, ''); });
+    ['nom-err', 'prix-err', 'max-err', 'zebra-err', 'form-err', 'photo-err'].forEach(function (id) { showErr(id, ''); });
     ['f-nom', 'f-prix', 'f-max'].forEach(function (id) { $(id).removeAttribute('aria-invalid'); });
     $('add-eyebrow').textContent = 'Nouvelle carte';
     $('h-add').textContent = 'Ajouter une carte';
@@ -1223,7 +1493,10 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     $('f-psrc').value = c.prixSource === 'zebradex' ? 'zebradex' : '';
     $('f-pdate').value = c.prix != null ? toInputDate(priceDate(c)) : '';
     state.pdateInit = $('f-pdate').value; state.srcTouched = false;
-    $('f-lieu').value = c.lieu || '';
+    var sp = splitZebra(c.lieu);
+    $('f-lieu').value = sp.lieu;
+    $('f-zebra').value = zebraLink(c);
+    $('f-prio').checked = !!c.priorite;
     $('f-notes').value = c.notes || '';
     state.formCats = new Set((c.categories || []).map(canonCat));
     renderFormCats();
@@ -1244,7 +1517,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   async function saveCard(ev) {
     ev.preventDefault();
     if (state.saving) return;
-    showErr('nom-err', ''); showErr('prix-err', ''); showErr('max-err', ''); showErr('form-err', '');
+    showErr('nom-err', ''); showErr('prix-err', ''); showErr('max-err', ''); showErr('zebra-err', ''); showErr('form-err', '');
     $('f-nom').removeAttribute('aria-invalid'); $('f-prix').removeAttribute('aria-invalid'); $('f-max').removeAttribute('aria-invalid');
     var nom = $('f-nom').value.trim();
     var price = parsePrice($('f-prix').value);
@@ -1253,6 +1526,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     if (!nom) { showErr('nom-err', 'Indiquez le nom de la carte.'); $('f-nom').setAttribute('aria-invalid', 'true'); bad = bad || $('f-nom'); }
     if (!price.ok) { showErr('prix-err', 'Saisissez un prix en euros, par exemple 24,90.'); $('f-prix').setAttribute('aria-invalid', 'true'); bad = bad || $('f-prix'); }
     if (!pmax.ok) { showErr('max-err', 'Saisissez un montant en euros, par exemple 20.'); $('f-max').setAttribute('aria-invalid', 'true'); bad = bad || $('f-max'); }
+    var zebraIn = $('f-zebra').value.trim();
+    if (zebraIn && !/^https:\/\/(www\.)?zebradex\.fr\/[^\s]+$/i.test(zebraIn)) { showErr('zebra-err', 'Collez l’adresse d’une page de zebradex.fr (elle commence par https://zebradex.fr/).'); bad = bad || $('f-zebra'); }
     if (bad) { bad.focus(); return; }
     if (!state.db) { showErr('form-err', 'Le navigateur bloque l’enregistrement sur ce téléphone. Quittez la navigation privée ou autorisez le stockage du site.'); return; }
 
@@ -1277,6 +1552,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         else pdate = Date.now();
         psrc = (changed && !state.srcTouched) ? null : ($('f-psrc').value === 'zebradex' ? 'zebradex' : null);
       }
+      var histo = ex ? histoOf(ex) : [];
+      if (ex && exPrix != null && changed) histo = mergeHisto(histo, [{ prix: exPrix, date: priceDate(ex) || ex.updatedAt || Date.now(), source: ex.prixSource || null }]);
       var data = {
         id: ex ? ex.id : newId(),
         nom: nom,
@@ -1286,7 +1563,10 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         prixMax: pmax.val,
         prixDate: pdate,
         prixSource: psrc,
-        lieu: $('f-lieu').value.trim(),
+        lieu: splitZebra($('f-lieu').value).lieu,
+        zebradex: zebraIn || splitZebra($('f-lieu').value).zebra || '',
+        priorite: $('f-prio').checked,
+        histo: histo,
         notes: $('f-notes').value.trim(),
         categories: allCategories().filter(function (n) { return state.formCats.has(n); }),
         statut: ex && ex.statut ? ex.statut : 'a-acheter',
@@ -1320,13 +1600,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   async function exportCsv() {
-    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes', 'J’enchéris jusqu’à (€)', 'Date du prix', 'Prix fixé par', 'Exemplaires achetés', 'Prix moyen d’achat (€)', 'Prix min d’achat (€)', 'Prix max d’achat (€)']];
+    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes', 'J’enchéris jusqu’à (€)', 'Date du prix', 'Prix fixé par', 'Exemplaires achetés', 'Prix moyen d’achat (€)', 'Prix min d’achat (€)', 'Prix max d’achat (€)', 'Lien Zebradex', 'Prioritaire']];
     state.cards.slice().sort(function (a, b) { return norm(a.nom).localeCompare(norm(b.nom)); }).forEach(function (c) {
       rows.push([c.nom, c.serie, c.numero, c.prix != null ? String(c.prix).replace('.', ',') : '', c.lieu, c.statut === 'acquise' ? 'Acquise' : 'À acheter', (c.categories || []).join(' | '), c.notes, c.prixMax != null ? String(c.prixMax).replace('.', ',') : '', priceDate(c) && c.prix != null ? new Date(priceDate(c)).toLocaleDateString('fr-FR') : '', c.prix != null ? (c.prixSource === 'zebradex' ? 'Zebradex' : 'Moi') : ''].concat((function () {
         var l = achatsOf(c); if (!l.length) return ['', '', '', ''];
         var st = achatStats(l), f = function (v) { return String(v).replace('.', ','); };
         return [String(st.n), f(st.avg), f(st.min), f(st.max)];
-      })()));
+      })()).concat([zebraLink(c), c.priorite ? 'Oui' : '']));
     });
     var data = '﻿' + rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
     try {
@@ -1351,7 +1631,38 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   var LAST_KEY = 'carnet-derniere-sauvegarde';
   function lastBackup() { try { return Number(localStorage.getItem(LAST_KEY)) || 0; } catch (e) { return 0; } }
   function markBackup() { try { localStorage.setItem(LAST_KEY, String(Date.now())); } catch (e) { /* facultatif */ } }
+  var REMIND_KEY = 'carnet-rappel-masque';
+  function renderRemind() {
+    var el = $('remind');
+    var text = '';
+    if (state.loaded && state.cards.length) {
+      var snooze = 0;
+      try { snooze = Number(localStorage.getItem(REMIND_KEY)) || 0; } catch (e) { /* facultatif */ }
+      var now = Date.now(), t = lastBackup();
+      if (now - snooze > 3 * 86400000) {
+        if (!t) text = 'Vos cartes ne sont pas encore sauvegardées. Elles n’existent que sur ce téléphone.';
+        else {
+          var days = Math.floor((now - t) / 86400000);
+          if (days >= 14) {
+            var chg = state.cards.filter(function (c) { return (c.updatedAt || 0) > t; }).length;
+            text = 'Dernière sauvegarde il y a ' + days + ' jours' + (chg ? ' · ' + chg + ' ' + plural(chg, 'carte modifiée', 'cartes modifiées') + ' depuis.' : '.');
+          }
+        }
+      }
+    }
+    el.hidden = !text;
+    if (!text) { el.replaceChildren(); return; }
+    el.replaceChildren(
+      h('p', { text: text }),
+      h('div', { class: 'foot-row' },
+        h('button', { type: 'button', id: 'remind-go', class: 'btn btn-primary', text: 'Sauvegarder maintenant', onclick: backupAll }),
+        h('button', { type: 'button', id: 'remind-later', class: 'btn btn-ghost', text: 'Plus tard', onclick: function () {
+          try { localStorage.setItem(REMIND_KEY, String(Date.now())); } catch (e) { /* facultatif */ }
+          renderRemind();
+        } })));
+  }
   function renderBackupInfo() {
+    renderRemind();
     var el = $('backup-info');
     if (!state.cards.length) {
       el.textContent = 'Nouveau téléphone ? Restaurez ici le fichier de sauvegarde de votre ancien carnet.';
@@ -1364,6 +1675,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
   async function backupAll() {
     $('backup').disabled = true;
+    var rgo = $('remind-go'); if (rgo) rgo.disabled = true;
     try {
       var out = [];
       for (var i = 0; i < state.cards.length; i++) {
@@ -1422,6 +1734,14 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         var pdate = prix == null ? null : (fdate || (ex && ex.prix === prix ? (ex.prixDate || null) : null));
         var fachats = Array.isArray(r.achats) ? r.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix) && a.prix >= 0; }).slice(0, 200).map(function (a) { return { prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null }; }) : [];
         var fsrc = r.prixSource === 'zebradex' ? 'zebradex' : null;
+        var fz = splitZebra(cleanStr(r.lieu));
+        var fieldZeb = typeof r.zebradex === 'string' && ZEBRA_RE.test(r.zebradex) ? r.zebradex.match(ZEBRA_RE)[0] : '';
+        var exl = splitZebra(ex && ex.lieu || '');
+        var zebra = fieldZeb || fz.zebra || (ex && ex.zebradex) || exl.zebra || '';
+        var lieuFinal = fz.lieu || exl.lieu;
+        var fHisto = Array.isArray(r.histo) ? r.histo.filter(function (e) { return e && typeof e.prix === 'number' && isFinite(e.prix) && e.prix >= 0; }).slice(0, 60).map(function (e) { return { prix: e.prix, date: Number(e.date) > 0 ? Number(e.date) : null, source: e.source === 'zebradex' ? 'zebradex' : null }; }) : [];
+        var histoFinal = mergeHisto(ex ? histoOf(ex) : [], fHisto);
+        if (ex && ex.prix != null && fprix != null && ex.prix !== fprix) histoFinal = mergeHisto(histoFinal, [{ prix: ex.prix, date: priceDate(ex) || ex.updatedAt || Date.now(), source: ex.prixSource || null }]);
         var psrc = prix == null ? null : (fprix != null
           ? ((!r.prixSource && ex && ex.prix === fprix) ? (ex.prixSource || null) : fsrc)
           : ((ex && ex.prixSource) || null));
@@ -1434,7 +1754,10 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           prixMax: fmax != null ? fmax : (ex && ex.prixMax != null ? ex.prixMax : null),
           prixDate: pdate,
           prixSource: psrc,
-          lieu: cleanStr(r.lieu) || (ex && ex.lieu) || '',
+          lieu: lieuFinal,
+          zebradex: zebra,
+          priorite: r.priorite === true || !!(ex && ex.priorite),
+          histo: histoFinal,
           notes: cleanStr(r.notes) || (ex && ex.notes) || '',
           categories: fcats.length ? fcats : ((ex && ex.categories) || []),
           statut: (r.statut === 'acquise' || (ex && ex.statut === 'acquise')) ? 'acquise' : 'a-acheter',
@@ -1455,6 +1778,107 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     await refresh();
     if (!n) { showErr('restore-err', 'Cette sauvegarde ne contient aucune carte.'); return; }
     toast(n + ' ' + plural(n, 'carte restaurée', 'cartes restaurées') + '.');
+  }
+
+  /* ---------- Coller une liste ---------- */
+  var HEAD_KEYS = [
+    ['zebra', /zebradex/], ['lieu', /^(lieu|ou |achat|site|boutique)/], ['nom', /^(nom|carte|name)/],
+    ['serie', /^(extension|serie|set)/], ['numero', /^(numero|num|n°|no$|number)/], ['prix', /^prix/],
+    ['categories', /^(categor|type|rarete)/], ['notes', /^note/]
+  ];
+  function headKey(cell) {
+    var n = norm(cell).trim();
+    for (var i = 0; i < HEAD_KEYS.length; i++) if (HEAD_KEYS[i][1].test(n)) return HEAD_KEYS[i][0];
+    return null;
+  }
+  function parsePasted(text) {
+    var nums = [];
+    var lines = String(text || '').split(/\r?\n/).map(function (l, i) { return { l: l.replace(/\s+$/, ''), n: i + 1 }; }).filter(function (o) { return o.l.trim(); }).map(function (o) { nums.push(o.n); return o.l; });
+    var delim = /\t/.test(text) ? '\t' : /;/.test(text) ? ';' : /\|/.test(text) ? '|' : null;
+    var cols = ['nom', 'serie', 'numero', 'prix', 'categories', 'notes'];
+    var out = { rows: [], notes: [] };
+    var start = 0;
+    if (lines.length && delim) {
+      var heads = lines[0].split(delim).map(headKey);
+      if (heads.indexOf('nom') !== -1) { cols = heads; start = 1; }
+    }
+    var known = state.cards.map(function (c) { return norm(c.nom) + '|' + norm(c.numero) + '|' + norm(c.serie); });
+    for (var i = start; i < lines.length; i++) {
+      var cells = (delim ? lines[i].split(delim) : [lines[i]]).map(function (x) { return x.trim(); });
+      var label = 'Ligne ' + nums[i];
+      var rec = { nom: '', serie: '', numero: '', prix: null, categories: [], notes: '', lieu: '', zebra: '' };
+      var bad = '';
+      cells.forEach(function (cell, k) {
+        if (!cell) return;
+        if (ZEBRA_RE.test(cell)) { rec.zebra = cell.match(ZEBRA_RE)[0]; cell = cell.replace(ZEBRA_RE, '').trim(); if (!cell) return; }
+        var key = cols[k];
+        if (key === 'nom') rec.nom = cell;
+        else if (key === 'serie') rec.serie = cell;
+        else if (key === 'numero') rec.numero = cell;
+        else if (key === 'prix') { var p = parsePrice(cell); if (!p.ok) bad = 'prix illisible « ' + cell + ' »'; else rec.prix = p.val; }
+        else if (key === 'categories') rec.categories = cell.split(/[,|+\/]+/).map(function (x) { return x.trim().replace(/\s+/g, ' ').slice(0, 24); }).filter(Boolean).slice(0, 12);
+        else if (key === 'notes') rec.notes = cell;
+        else if (key === 'lieu') rec.lieu = cell;
+      });
+      if (!rec.nom) { out.notes.push({ cls: 'bad', text: label + ' ignorée : nom manquant.' }); continue; }
+      if (bad) { out.notes.push({ cls: 'bad', text: label + ' ignorée (' + rec.nom + ') : ' + bad + '.' }); continue; }
+      var key2 = norm(rec.nom) + '|' + norm(rec.numero) + '|' + norm(rec.serie);
+      if (known.indexOf(key2) !== -1) { out.notes.push({ cls: 'skip', text: label + ' ignorée : « ' + rec.nom + ' » est déjà dans le carnet (ou en double dans la liste).' }); continue; }
+      known.push(key2);
+      out.rows.push(rec);
+    }
+    return out;
+  }
+  function checkPasted() {
+    var res = parsePasted($('paste-in').value);
+    state.pasteRows = res.rows;
+    var ul = $('paste-list');
+    ul.replaceChildren();
+    res.notes.forEach(function (n) { ul.append(h('li', { class: n.cls, text: n.text })); });
+    res.rows.slice(0, 40).forEach(function (r) {
+      ul.append(h('li', { text: r.nom + (r.serie ? ' · ' + r.serie : '') + (r.numero ? ' · ' + r.numero : '') + (r.prix != null ? ' · ' + eur.format(r.prix) : '') + (r.categories.length ? ' · ' + r.categories.join(', ') : '') }));
+    });
+    if (res.rows.length > 40) ul.append(h('li', { class: 'skip', text: '… et ' + (res.rows.length - 40) + ' autres.' }));
+    var n = res.rows.length;
+    $('paste-status').textContent = !$('paste-in').value.trim() ? 'Collez d’abord une liste.' : n ? n + ' ' + plural(n, 'carte prête à être créée', 'cartes prêtes à être créées') + '.' : 'Aucune carte à créer.';
+    $('paste-ok').hidden = !n;
+    $('paste-ok').textContent = n > 1 ? 'Créer les ' + n + ' cartes' : 'Créer la carte';
+  }
+  async function createPasted() {
+    var rows = state.pasteRows;
+    if (!rows.length) return;
+    if (!state.db) { $('paste-status').textContent = 'Le navigateur bloque l’enregistrement sur ce téléphone.'; return; }
+    $('paste-ok').disabled = true;
+    try {
+      var custom = loadCustomCats(), added = false, now = Date.now();
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var cats = r.categories.map(function (name) {
+          var ex = allCategories().filter(function (x) { return sameCat(x, name); })[0];
+          if (!ex && !custom.some(function (x) { return sameCat(x, name); })) { custom.push(name); added = true; }
+          return ex || name;
+        });
+        await state.db.put({
+          id: newId(), nom: r.nom, serie: r.serie, numero: r.numero, prix: r.prix, prixMax: null,
+          prixDate: r.prix != null ? now : null, prixSource: null, lieu: r.lieu, zebradex: r.zebra, priorite: false, histo: [],
+          notes: r.notes, categories: cats, statut: 'a-acheter', achats: [], photoBlob: null, photoUrl: null,
+          createdAt: now - i, updatedAt: now
+        });
+      }
+      if (added) saveCustomCats(custom);
+      await refresh();
+      var n = rows.length;
+      state.pasteRows = [];
+      $('paste-in').value = ''; $('paste-list').replaceChildren(); $('paste-status').textContent = ''; $('paste-ok').hidden = true;
+      $('q').value = ''; setFilter('all'); clearCatFilter();
+      go('rechercher');
+      toast(n + ' ' + plural(n, 'carte ajoutée', 'cartes ajoutées') + ' au carnet.');
+    } catch (e) {
+      $('paste-status').textContent = e && e.name === 'QuotaExceededError' ? 'Le téléphone n’a plus assez d’espace.' : 'Impossible de créer les cartes pour le moment. Réessayez.';
+      await refresh();
+    } finally {
+      $('paste-ok').disabled = false;
+    }
   }
 
   /* ---------- Recherche en ligne (TCGdex) ---------- */
@@ -1816,6 +2240,33 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       renderResults();
     });
   });
+  try { var sv = localStorage.getItem('carnet-tri'); if (sv && /^(recent|prix-desc|prix-asc|nom|serie|ancien|prio)$/.test(sv)) state.sort = sv; } catch (e) { /* facultatif */ }
+  $('sort').value = state.sort;
+  $('sort').addEventListener('change', function () {
+    state.sort = $('sort').value;
+    try { localStorage.setItem('carnet-tri', state.sort); } catch (e) { /* facultatif */ }
+    renderResults();
+  });
+  document.querySelectorAll('#flag-chips .chip-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-flag');
+      if (state.flags.has(k)) state.flags.delete(k); else state.flags.add(k);
+      b.setAttribute('aria-pressed', state.flags.has(k) ? 'true' : 'false');
+      renderResults();
+    });
+  });
+  $('paste-go').addEventListener('click', checkPasted);
+  $('paste-ok').addEventListener('click', createPasted);
+  $('paste-in').addEventListener('input', function () { $('paste-ok').hidden = true; state.pasteRows = []; });
+  $('sheet-photo-file').addEventListener('change', async function (e) {
+    var f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f || !state.openId) return;
+    var id = state.openId, blob = null;
+    try { blob = await resizeToBlob(f, 1000, 0.82); }
+    catch (err) { toast('Cette photo ne peut pas être lue. Essayez une photo JPEG ou PNG.'); return; }
+    patchCard(id, function (fresh) { fresh.photoBlob = blob; fresh.photoUrl = null; }, 'Photo enregistrée.');
+  });
   try { state.rows = localStorage.getItem('carnet-vue') !== 'grid'; } catch (e) { /* facultatif */ }
   function syncViewMode() {
     document.querySelectorAll('#view-mode .chip-btn').forEach(function (b) {
@@ -1892,6 +2343,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     state.loaded = true;
     render();
     handleShared().catch(function () { /* facultatif */ });
+    migrateZebra().catch(function () { /* facultatif */ });
     if (currentView() === 'rechercher' && !/partage=1/.test(location.search)) { try { $('q').focus({ preventScroll: true }); } catch (e) { /* facultatif */ } }
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* facultatif */ }
   }).catch(function () {
