@@ -15,7 +15,7 @@ Utilisation (Python 3.8+, aucune installation nécessaire) :
 
 liens.txt : un lien par ligne (les lignes vides et celles qui commencent par # sont ignorées).
 """
-import argparse, html, json, re, sys, time, urllib.error, urllib.request
+import argparse, base64, html, json, re, sys, time, urllib.error, urllib.request
 from datetime import date
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
@@ -67,6 +67,34 @@ def fetch(url, timeout=25):
     return raw.decode(enc, errors="replace")
 
 
+def find_image(raw, item_id):
+    """Adresse de la photo de la carte : l'image « item/<id>.webp » du service média de Zebradex."""
+    raw = raw.replace("\\/", "/").replace("&amp;", "&")
+    if item_id:
+        m = re.search(r"https?://media-service\.zebradex\.fr/[^\"'\s<>)\\]*?/item/%s\.(?:webp|jpe?g|png)[^\"'\s<>)\\]*" % re.escape(item_id), raw, re.I)
+        if m:
+            return m.group(0)
+    m = re.search(r"(?is)<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)", raw)
+    if m and "zebradex" in m.group(1):
+        return m.group(1)
+    return None
+
+
+def download_photo(img_url, referer, max_bytes=1_500_000):
+    req = urllib.request.Request(img_url, headers={"User-Agent": UA, "Referer": referer, "Accept": "image/webp,image/png,image/jpeg,*/*"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        ctype = (r.headers.get_content_type() or "").lower()
+        data = r.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError("image trop lourde")
+    if ctype not in ("image/webp", "image/png", "image/jpeg", "image/gif"):
+        ext = img_url.split("?")[0].rsplit(".", 1)[-1].lower()
+        ctype = {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif"}.get(ext)
+        if not ctype:
+            raise ValueError("format d'image inconnu")
+    return "data:%s;base64,%s" % (ctype, base64.b64encode(data).decode("ascii"))
+
+
 def page_text(raw):
     t = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", raw)
     t = re.sub(r"(?s)<[^>]+>", " ", t)
@@ -81,9 +109,9 @@ def after(text, label_re, window=120):
     return to_float(p.group(1)) if p else None
 
 
-def extract(raw):
+def extract(raw, item_id=None):
     text = page_text(raw)
-    out = {"text": text, "nom": None, "serie": None, "rarete": None, "prix": None, "min": None, "max": None, "login": False}
+    out = {"image": find_image(raw, item_id), "text": text, "nom": None, "serie": None, "rarete": None, "prix": None, "min": None, "max": None, "login": False}
     m = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", raw)
     if m:
         out["nom"] = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m.group(1)))).strip() or None
@@ -120,7 +148,7 @@ def rarity_code(rar):
     return rar.strip().upper() if re.fullmatch(r"[A-Za-z]{1,4}", rar.strip()) else None
 
 
-def build_card(url, info, data, k, now):
+def build_card(url, info, data, k, now, photo=None):
     code = info["code"] or "zbx"
     nom = data["nom"] or slug_title(info["name_slug"]) or "Carte sans nom"
     nom = re.sub(r"\s*[-–|]\s*Zebradex.*$", "", nom, flags=re.I).strip()
@@ -152,7 +180,7 @@ def build_card(url, info, data, k, now):
         "prixDate": now if data["prix"] is not None else None,
         "prixSource": "zebradex" if data["prix"] is not None else None,
         "zebradex": url, "lieu": "", "notes": " · ".join(parts), "categories": cats,
-        "statut": "a-acheter", "photo": None, "createdAt": now - k * 1000, "updatedAt": now,
+        "statut": "a-acheter", "photo": photo, "createdAt": now - k * 1000, "updatedAt": now,
     }
 
 
@@ -183,6 +211,7 @@ def main():
     ap.add_argument("sources", nargs="+", help="fichier de liens (un par ligne) et/ou liens zebradex.fr")
     ap.add_argument("-o", "--sortie", default="carnet-pokemon-zebradex-%s.json" % date.today().isoformat())
     ap.add_argument("--pause", type=float, default=1.5, help="secondes entre deux pages (défaut 1,5)")
+    ap.add_argument("--sans-photo", action="store_true", help="ne pas télécharger les photos")
     ap.add_argument("--debug", action="store_true", help="enregistre le texte lu de chaque page dans debug-zebradex/")
     args = ap.parse_args()
 
@@ -205,7 +234,7 @@ def main():
         # le lien tel quel, puis la version française de la même page
         for u in (url, re.sub(r"/(ja|en)/tcg/", "/fr/tcg/", url)):
             try:
-                data = extract(fetch(u))
+                data = extract(fetch(u), url.rstrip("/").rsplit("/", 1)[-1])
                 if data["prix"] is not None or u != url or data["nom"]:
                     break
             except (urllib.error.URLError, OSError) as e:
@@ -220,7 +249,16 @@ def main():
         if args.debug:
             with open("debug-zebradex/%s-%s.txt" % (info["code"], info["numero"]), "w", encoding="utf-8") as f:
                 f.write(data["text"])
-        c = build_card(url, info, data, k, now)
+        photo, photo_msg = None, ""
+        if not args.sans_photo:
+            if data["image"]:
+                try:
+                    photo = download_photo(data["image"], url)
+                except (urllib.error.URLError, OSError, ValueError) as e:
+                    photo_msg = " (photo non téléchargée : %s)" % e
+            else:
+                photo_msg = " (photo introuvable sur la page)"
+        c = build_card(url, info, data, k, now, photo)
         if c["id"] in ids:
             problems.append((url, "doublon de %s" % ids[c["id"]]))
             print("[%d/%d] = doublon ignoré : %s" % (k + 1, len(links), c["nom"]))
@@ -228,7 +266,7 @@ def main():
             ids[c["id"]] = url
             cards.append(c)
             print("[%d/%d] %s %s %s → %s" % (k + 1, len(links), "✓" if c["prix"] is not None else "?", c["nom"], c["serie"],
-                                              fmt(c["prix"]) if c["prix"] is not None else "pas de prix"))
+                                              fmt(c["prix"]) if c["prix"] is not None else "pas de prix") + (" + photo" if photo else photo_msg))
         if k < len(links) - 1:
             time.sleep(args.pause)
 
