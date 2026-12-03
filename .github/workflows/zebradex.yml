@@ -1,0 +1,54 @@
+name: Zebradex vers Carnet
+
+on:
+  workflow_dispatch:
+    inputs:
+      liens:
+        description: "Liens zebradex.fr séparés par des espaces (vide = utiliser le fichier liens.txt du dépôt)"
+        required: false
+        default: ""
+
+jobs:
+  generer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Préparer la liste de liens
+        env:
+          LIENS: ${{ inputs.liens }}
+        run: |
+          printf '%s\n' "$LIENS" | tr ',; ' '\n\n\n' | grep -iE '^https?://(www\.)?zebradex\.fr/' > liens-run.txt || true
+          if [ ! -s liens-run.txt ] && [ -f liens.txt ]; then
+            grep -iE 'https?://(www\.)?zebradex\.fr/' liens.txt | grep -oiE 'https?://(www\.)?zebradex\.fr/[^[:space:]]+' > liens-run.txt || true
+          fi
+          if [ ! -s liens-run.txt ]; then
+            echo "Aucun lien zebradex.fr : collez-les dans le champ, ou mettez-les dans liens.txt." >&2
+            exit 1
+          fi
+          echo "$(wc -l < liens-run.txt) lien(s) à lire"
+
+      - name: Lancer le script
+        run: python zebradex_vers_carnet.py liens-run.txt -o carnet-zebradex.json --debug --pause 2 | tee journal.txt
+
+      - name: Résumé
+        if: always()
+        run: |
+          { echo '### Résultat'; echo '```'; tail -n 40 journal.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fichier à télécharger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carnet-zebradex
+          path: |
+            carnet-zebradex.json
+            journal.txt
+            debug-zebradex/
+          if-no-files-found: warn
