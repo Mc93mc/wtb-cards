@@ -80,6 +80,28 @@ def find_image(raw, item_id):
     return None
 
 
+def find_links(raw):
+    """Liens eBay (ventes réussies) et Cardmarket présents sur la page Zebradex, tels quels."""
+    raw = raw.replace("\\/", "/").replace("&amp;", "&")
+    ebays = re.findall(r"https://www\.ebay\.[a-z.]+/sch/[^\"'\s<>)\\]+", raw, re.I)
+    ebay = next((u for u in ebays if "LH_Sold=1" in u), ebays[0] if ebays else None)
+    cms = re.findall(r"https://www\.cardmarket\.com/[^\"'\s<>)\\]+", raw, re.I)
+    cm = next((u for u in cms if "/Products/Singles/" in u), cms[0] if cms else None)
+    return ebay, cm
+
+
+def ebay_fallback(nom, numero):
+    from urllib.parse import quote
+    num = re.sub(r"^0+(?=\d)", "", numero or "")
+    return "https://www.ebay.fr/sch/i.html?_nkw=%s&siteid=71&LH_Sold=1&LH_Complete=1" % quote(("%s %s" % (nom, num)).strip())
+
+
+def cardmarket_fallback(nom, numero):
+    from urllib.parse import quote_plus
+    num = re.sub(r"^0+(?=\d)", "", numero or "")
+    return "https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=" + quote_plus(("%s %s" % (nom, num)).strip())
+
+
 def download_photo(img_url, referer, max_bytes=1_500_000):
     req = urllib.request.Request(img_url, headers={"User-Agent": UA, "Referer": referer, "Accept": "image/webp,image/png,image/jpeg,*/*"})
     with urllib.request.urlopen(req, timeout=25) as r:
@@ -111,7 +133,7 @@ def after(text, label_re, window=120):
 
 def extract(raw, item_id=None):
     text = page_text(raw)
-    out = {"image": find_image(raw, item_id), "text": text, "nom": None, "serie": None, "rarete": None, "prix": None, "min": None, "max": None, "login": False}
+    out = {"image": find_image(raw, item_id), "ebay": None, "cardmarket": None, "text": text, "nom": None, "serie": None, "rarete": None, "prix": None, "min": None, "max": None, "login": False}
     m = re.search(r"(?is)<h1[^>]*>(.*?)</h1>", raw)
     if m:
         out["nom"] = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m.group(1)))).strip() or None
@@ -135,6 +157,7 @@ def extract(raw, item_id=None):
                         out["prix"] = float(str(price).replace(",", "."))
                     except ValueError:
                         pass
+    out["ebay"], out["cardmarket"] = find_links(raw)
     out["login"] = bool(re.search(r"connexion requise", text, re.I)) and out["prix"] is None
     return out
 
@@ -179,7 +202,8 @@ def build_card(url, info, data, k, now, photo=None):
         "id": cid, "nom": nom, "serie": serie, "numero": info["numero"], "prix": data["prix"],
         "prixDate": now if data["prix"] is not None else None,
         "prixSource": "zebradex" if data["prix"] is not None else None,
-        "zebradex": url, "lieu": "", "notes": " · ".join(parts), "categories": cats,
+        "zebradex": url, "ebay": data.get("ebay") or ebay_fallback(nom, info["numero"]),
+        "cardmarket": data.get("cardmarket") or cardmarket_fallback(nom, info["numero"]), "lieu": "", "notes": " · ".join(parts), "categories": cats,
         "statut": "a-acheter", "photo": photo, "createdAt": now - k * 1000, "updatedAt": now,
     }
 

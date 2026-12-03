@@ -1174,6 +1174,15 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     }
   }
   /* Recherche d'images sur internet pour retrouver la photo d'une carte. */
+  /* Liens éventuellement fournis par le script Zebradex (adresses vérifiées) ; sinon construits à partir de la carte. */
+  function okLink(u, re) { return typeof u === 'string' && u.length < 1500 && re.test(u) ? u : ''; }
+  var EBAY_RE = /^https:\/\/www\.ebay\.(fr|com|co\.uk|de|it|es)\//i, CM_RE = /^https:\/\/www\.cardmarket\.com\//i;
+  function ebaySoldUrl(c) {
+    var own = okLink(c.ebay, EBAY_RE);
+    if (own) return own;
+    var num = String(c.numero || '').split('/')[0].trim().replace(/^0+(?=\d)/, '');
+    return 'https://www.ebay.fr/sch/i.html?_nkw=' + encodeURIComponent((c.nom + ' ' + num).trim()) + '&siteid=71&LH_Sold=1&LH_Complete=1';
+  }
   function webSearchUrl(nom, serie, numero) {
     var q = [nom, serie, numero, 'cardmarket'].map(function (s) { return String(s || '').trim(); }).filter(Boolean).join(' ');
     /* btnI = « J'ai de la chance » : Google ouvre directement le premier résultat. */
@@ -1280,7 +1289,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     actions.append(h('button', { type: 'button', id: 'sheet-star', class: 'btn btn-ghost', disabled: state.busy, text: c.priorite ? '★ Retirer des prioritaires' : '☆ Marquer prioritaire', onclick: function () { patchCard(c.id, function (f) { f.priorite = !f.priorite; }, c.priorite ? 'Carte retirée des prioritaires.' : 'Carte marquée prioritaire.'); } }));
     actions.append(h('button', { type: 'button', id: 'sheet-photo', class: 'btn btn-ghost', disabled: state.busy, text: src ? 'Changer la photo' : 'Ajouter une photo', onclick: function () { $('sheet-photo-file').click(); } }));
     if (zl) actions.append(h('a', { id: 'sheet-zebra', class: 'btn btn-ghost', href: zl, target: '_blank', rel: 'noopener noreferrer', text: 'Ouvrir sur Zebradex' }));
-    actions.append(h('a', { id: 'sheet-web', class: 'btn btn-ghost', href: webSearchUrl(c.nom, c.serie, c.numero), target: '_blank', rel: 'noopener noreferrer', text: 'Ouvrir sur Cardmarket' }));
+    actions.append(h('a', { id: 'sheet-ebay', class: 'btn btn-ghost', href: ebaySoldUrl(c), target: '_blank', rel: 'noopener noreferrer', text: 'Vente réussie eBay' }));
+    actions.append(h('a', { id: 'sheet-web', class: 'btn btn-ghost', href: okLink(c.cardmarket, CM_RE) || webSearchUrl(c.nom, c.serie, c.numero), target: '_blank', rel: 'noopener noreferrer', text: 'Ouvrir sur Cardmarket' }));
     if (state.confirmDelete) {
       actions.append(h('div', { class: 'confirm' },
         h('p', { text: 'Supprimer « ' + c.nom + ' » du carnet ? Cette action est définitive.' }),
@@ -1565,6 +1575,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         prixSource: psrc,
         lieu: splitZebra($('f-lieu').value).lieu,
         zebradex: zebraIn || splitZebra($('f-lieu').value).zebra || '',
+        ebay: ex ? (ex.ebay || '') : '',
+        cardmarket: ex ? (ex.cardmarket || '') : '',
         priorite: $('f-prio').checked,
         histo: histo,
         notes: $('f-notes').value.trim(),
@@ -1756,6 +1768,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           prixSource: psrc,
           lieu: lieuFinal,
           zebradex: zebra,
+          ebay: okLink(r.ebay, EBAY_RE) || (ex && ex.ebay) || '',
+          cardmarket: okLink(r.cardmarket, CM_RE) || (ex && ex.cardmarket) || '',
           priorite: r.priorite === true || !!(ex && ex.priorite),
           histo: histoFinal,
           notes: cleanStr(r.notes) || (ex && ex.notes) || '',
