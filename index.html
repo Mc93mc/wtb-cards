@@ -182,7 +182,8 @@ textarea.input { resize: vertical; min-height: 92px; }
 .achat-count { margin: 0; font-size: 13px; color: var(--muted); }
 .achat-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .achat-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.achat-list .when { color: var(--muted); font-size: 13px; }
+.achat-list .when, .achat-list .etat { color: var(--muted); font-size: 13px; }
+.achat-list .etat { font-weight: 700; }
 .achat-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .achat-add .field { flex: 1 1 110px; }
 
@@ -320,6 +321,44 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
 .confirm { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-card); background: var(--danger-soft); }
 .confirm-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
+/* Page Bilan */
+.bp-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.bp-nav strong { font-family: var(--font-display); font-size: 18px; text-align: center; flex: 1; }
+.bp-nav .btn { min-width: 52px; }
+.bp-sec { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
+.bp-sec h2 { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+.bp-note { font-size: 13px; color: var(--muted); }
+.bp-empty { padding: 14px; border-radius: var(--r-card); background: var(--surface); border: 1px dashed var(--line); color: var(--muted); }
+.mchart { display: flex; align-items: flex-end; gap: 4px; height: 150px; }
+.mcol { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; }
+.mcol:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.mbar { width: 100%; background: var(--accent); opacity: .5; border-radius: 4px 4px 0 0; min-height: 2px; }
+.mcol[aria-current="true"] .mbar { opacity: 1; }
+.mcol[aria-current="true"] .mlab { color: var(--fg); font-weight: 700; }
+.mlab { font-size: 10px; line-height: 1.1; }
+.bars { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.bars li { display: flex; flex-direction: column; gap: 4px; }
+.bars .top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.bars .top span:first-child { overflow-wrap: anywhere; }
+.bars .top span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.bars .sub { font-size: 12px; color: var(--muted); }
+.track { height: 10px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.track > span { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+.meter { height: 14px; border-radius: 7px; background: var(--surface-2); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--ok); }
+.meter.over > span { background: var(--danger); }
+.bp-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.bp-row { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; min-height: 52px; }
+.bp-row:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bp-row .n { font-weight: 600; overflow-wrap: anywhere; }
+.bp-row .p { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.bp-row .s { font-size: 12px; color: var(--muted); }
+.bp-row .d { font-size: 12px; text-align: right; font-weight: 600; }
+.bp-row .d.ok { color: var(--ok); }
+.bp-row .d.ko { color: var(--danger); }
+.budget-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.budget-row .field { flex: 1 1 140px; }
+
 /* Onglets et message */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px;
@@ -421,6 +460,20 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       <input id="restore-file" class="sr" type="file" accept=".json,application/json" tabindex="-1" aria-label="Fichier de sauvegarde">
       <p class="err" id="restore-err" role="alert" hidden></p>
     </div>
+  </section>
+
+  <section id="view-bilan" aria-labelledby="h-bilan" hidden>
+    <header class="head">
+      <p class="eyebrow">Mes achats</p>
+      <h1 id="h-bilan">Bilan</h1>
+    </header>
+    <div class="seg" id="bp-modes" role="group" aria-label="Période">
+      <button type="button" class="chip-btn" data-bpmode="mois" aria-pressed="true">Mois</button>
+      <button type="button" class="chip-btn" data-bpmode="3m" aria-pressed="false">3 mois</button>
+      <button type="button" class="chip-btn" data-bpmode="annee" aria-pressed="false">Année</button>
+      <button type="button" class="chip-btn" data-bpmode="tout" aria-pressed="false">Tout</button>
+    </div>
+    <div id="bp-body" aria-live="polite"></div>
   </section>
 
   <section id="view-add" aria-labelledby="h-add" hidden>
@@ -580,6 +633,10 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   <button type="button" class="tab" id="tab-ajouter" data-view="ajouter">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     Ajouter
+  </button>
+  <button type="button" class="tab" id="tab-bilan" data-view="bilan">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+    Bilan
   </button>
 </nav>
 
@@ -1144,6 +1201,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     renderResults();
     renderExport();
     renderFormCats();
+    renderBilanPage();
     renderSheet(false);
   }
 
@@ -1321,6 +1379,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
   /* Achats : plusieurs exemplaires possibles, chacun avec son prix payé. */
   function achatsOf(c) { return Array.isArray(c.achats) ? c.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix); }) : []; }
+  var ETATS = [['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['P', 'Played'], ['PO', 'Poor']];
+  function etatOf(a) { return a && ETATS.some(function (e) { return e[0] === a.etat; }) ? a.etat : 'NM'; }
   function achatStats(list) {
     var prix = list.map(function (a) { return a.prix; });
     var sum = prix.reduce(function (t, v) { return t + v; }, 0);
@@ -1365,6 +1425,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         });
         ul.append(h('li', null,
           h('span', null, h('strong', { text: eur.format(a.prix) }), a.date ? h('span', { class: 'when', text: ' · ' + new Date(a.date).toLocaleDateString('fr-FR') }) : null,
+            h('span', { class: 'etat', text: ' · ' + etatOf(a) }), a.lieu ? h('span', { class: 'when', text: ' · ' + a.lieu }) : null,
             c.prix != null && a.prix < c.prix ? h('span', { class: 'deal', text: ' · ✓ ' + eur.format(Math.round((c.prix - a.prix) * 100) / 100) + ' sous le prix conseillé' }) : null),
           del));
       });
@@ -1374,13 +1435,21 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     }
     var pIn = h('input', { id: 'ach-prix', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'ex. 12,50' });
     var dIn = h('input', { id: 'ach-date', class: 'input', type: 'date', value: toInputDate(Date.now()) });
+    var eIn = h.apply(null, ['select', { id: 'ach-etat', class: 'input' }].concat(ETATS.map(function (e) { return h('option', { value: e[0], text: e[0] + ' – ' + e[1] }); })));
+    eIn.value = 'NM';
+    var lastLieu = '';
+    try { lastLieu = localStorage.getItem('carnet-dernier-lieu') || ''; } catch (e) { /* facultatif */ }
+    var lieux = ['Whatnot', 'Cardmarket', 'eBay', 'Vinted', 'Boutique'];
+    allAchats().forEach(function (x) { if (x.lieu && lieux.indexOf(x.lieu) === -1) lieux.push(x.lieu); });
+    var lIn = h('input', { id: 'ach-lieu', class: 'input', type: 'text', list: 'ach-lieux', autocomplete: 'off', maxlength: '40', placeholder: 'ex. Whatnot', value: lastLieu });
+    var lList = h.apply(null, ['datalist', { id: 'ach-lieux' }].concat(lieux.map(function (x) { return h('option', { value: x }); })));
     var err = h('p', { class: 'err', id: 'ach-err', role: 'alert', hidden: true });
     var add = h('button', { type: 'button', id: 'ach-add', class: 'btn btn-primary', text: 'Ajouter cet achat' });
     function submit() {
       var p = parsePrice(pIn.value);
       if (!pIn.value.trim() || !p.ok || p.val == null) { err.hidden = false; err.textContent = 'Saisissez le prix payé en euros, par exemple 12,50.'; pIn.setAttribute('aria-invalid', 'true'); pIn.focus(); return; }
       var when = fromInputDate(dIn.value) || Date.now();
-      saveAchats(c, function (l) { l.push({ prix: p.val, date: when }); return l; }, 'Achat ajouté.').then(function (ok) {
+      saveAchats(c, function (l) { var lv = lIn.value.trim().slice(0, 40); try { localStorage.setItem('carnet-dernier-lieu', lv); } catch (e) { /* facultatif */ } l.push({ prix: p.val, date: when, etat: eIn.value, lieu: lv }); return l; }, 'Achat ajouté.').then(function (ok) {
         if (ok) { var again = document.getElementById('ach-prix'); if (again) again.focus(); }
       });
     }
@@ -1388,7 +1457,9 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     pIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     box.append(h('div', { class: 'achat-add' },
       h('div', { class: 'field' }, h('label', { for: 'ach-prix', text: 'Prix payé (€)' }), pIn),
-      h('div', { class: 'field' }, h('label', { for: 'ach-date', text: 'Acheté le' }), dIn)), err, add);
+      h('div', { class: 'field' }, h('label', { for: 'ach-date', text: 'Acheté le' }), dIn),
+      h('div', { class: 'field' }, h('label', { for: 'ach-etat', text: 'État de la carte' }), eIn),
+      h('div', { class: 'field' }, h('label', { for: 'ach-lieu', text: 'Acheté où (facultatif)' }), lIn, lList)), err, add);
     return box;
   }
   async function patchCard(id, mutate, okMsg, errMsg) {
@@ -1612,13 +1683,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   async function exportCsv() {
-    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes', 'J’enchéris jusqu’à (€)', 'Date du prix', 'Prix fixé par', 'Exemplaires achetés', 'Prix moyen d’achat (€)', 'Prix min d’achat (€)', 'Prix max d’achat (€)', 'Lien Zebradex', 'Prioritaire']];
+    var rows = [['Nom', 'Extension', 'Numéro', 'Prix conseillé (€)', 'Où l’acheter', 'Statut', 'Catégories', 'Notes', 'J’enchéris jusqu’à (€)', 'Date du prix', 'Prix fixé par', 'Exemplaires achetés', 'Prix moyen d’achat (€)', 'Prix min d’achat (€)', 'Prix max d’achat (€)', 'Lien Zebradex', 'Prioritaire', 'États des exemplaires']];
     state.cards.slice().sort(function (a, b) { return norm(a.nom).localeCompare(norm(b.nom)); }).forEach(function (c) {
       rows.push([c.nom, c.serie, c.numero, c.prix != null ? String(c.prix).replace('.', ',') : '', c.lieu, c.statut === 'acquise' ? 'Acquise' : 'À acheter', (c.categories || []).join(' | '), c.notes, c.prixMax != null ? String(c.prixMax).replace('.', ',') : '', priceDate(c) && c.prix != null ? new Date(priceDate(c)).toLocaleDateString('fr-FR') : '', c.prix != null ? (c.prixSource === 'zebradex' ? 'Zebradex' : 'Moi') : ''].concat((function () {
         var l = achatsOf(c); if (!l.length) return ['', '', '', ''];
         var st = achatStats(l), f = function (v) { return String(v).replace('.', ','); };
         return [String(st.n), f(st.avg), f(st.min), f(st.max)];
-      })()).concat([zebraLink(c), c.priorite ? 'Oui' : '']));
+      })()).concat([zebraLink(c), c.priorite ? 'Oui' : '', achatsOf(c).map(etatOf).join(' | ')]));
     });
     var data = '﻿' + rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
     try {
@@ -1744,7 +1815,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         var fcats = cleanCats(r.categories);
         var fdate = Number(r.prixDate) > 0 ? Number(r.prixDate) : null;
         var pdate = prix == null ? null : (fdate || (ex && ex.prix === prix ? (ex.prixDate || null) : null));
-        var fachats = Array.isArray(r.achats) ? r.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix) && a.prix >= 0; }).slice(0, 200).map(function (a) { return { prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null }; }) : [];
+        var fachats = Array.isArray(r.achats) ? r.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix) && a.prix >= 0; }).slice(0, 200).map(function (a) { return { prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim().slice(0, 40) }; }) : [];
         var fsrc = r.prixSource === 'zebradex' ? 'zebradex' : null;
         var fz = splitZebra(cleanStr(r.lieu));
         var fieldZeb = typeof r.zebradex === 'string' && ZEBRA_RE.test(r.zebradex) ? r.zebradex.match(ZEBRA_RE)[0] : '';
@@ -2207,12 +2278,254 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     }
   }
 
+  /* ---------- Page Bilan ---------- */
+  var MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  var MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  var bp = { mode: 'mois', y: new Date().getFullYear(), m: new Date().getMonth(), focus: null };
+  try { var sm = localStorage.getItem('carnet-bilan-mode'); if (/^(mois|3m|annee|tout)$/.test(sm)) bp.mode = sm; } catch (e) { /* facultatif */ }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function budgetGet() { try { var v = parseFloat(localStorage.getItem('carnet-budget')); return v > 0 ? v : null; } catch (e) { return null; } }
+  function budgetSet(v) { try { if (v > 0) localStorage.setItem('carnet-budget', String(v)); else localStorage.removeItem('carnet-budget'); } catch (e) { /* facultatif */ } }
+  function allAchats() {
+    var out = [];
+    state.cards.forEach(function (c) {
+      achatsOf(c).forEach(function (a) { out.push({ c: c, prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim() }); });
+    });
+    return out;
+  }
+  function periodRange() {
+    var n = new Date();
+    if (bp.mode === 'mois') return [new Date(bp.y, bp.m, 1).getTime(), new Date(bp.y, bp.m + 1, 1).getTime()];
+    if (bp.mode === 'annee') return [new Date(bp.y, 0, 1).getTime(), new Date(bp.y + 1, 0, 1).getTime()];
+    if (bp.mode === '3m') return [new Date(n.getFullYear(), n.getMonth() - 2, 1).getTime(), new Date(n.getFullYear(), n.getMonth() + 1, 1).getTime()];
+    return [-Infinity, Infinity];
+  }
+  function inPeriod(x, rg) { return bp.mode === 'tout' ? true : x.date != null && x.date >= rg[0] && x.date < rg[1]; }
+  function bpSet(fn, focusId) { fn(); bp.focus = focusId || null; renderBilanPage(); }
+  function bpSection(title, note) {
+    var kids = Array.prototype.slice.call(arguments, 2).filter(Boolean);
+    return h.apply(null, ['section', { class: 'bp-sec' }, h('h2', { text: title }), note ? h('p', { class: 'bp-note', text: note }) : null].concat(kids));
+  }
+  function bpItem(k, v, note) { return h('div', { class: 'bilan-item' }, h('span', { text: k }), h('strong', { text: v }), note ? h('em', { text: note }) : null); }
+  function bpGrid(items) { return h.apply(null, ['div', { class: 'bilan-body' }].concat(items)); }
+  function bpBars(rows, fmtVal) {
+    var max = rows.reduce(function (t, r) { return Math.max(t, r.value); }, 0) || 1;
+    return h.apply(null, ['ul', { class: 'bars' }].concat(rows.map(function (r) {
+      var fill = h('span'); fill.style.width = Math.max(2, Math.round(r.value / max * 100)) + '%';
+      return h('li', null, h('div', { class: 'top' }, h('span', { text: r.label }), h('span', { text: fmtVal(r.value) })), h('div', { class: 'track', 'aria-hidden': 'true' }, fill), r.sub ? h('div', { class: 'sub', text: r.sub }) : null);
+    })));
+  }
+  function groupBy(list, keyFn) {
+    var map = {};
+    list.forEach(function (x) {
+      var keys = keyFn(x);
+      keys.forEach(function (k) { var g = map[k] || (map[k] = { label: k, value: 0, n: 0 }); g.value += x.prix; g.n++; });
+    });
+    return Object.keys(map).map(function (k) { map[k].value = r2(map[k].value); return map[k]; }).sort(function (a, b) { return b.value - a.value; });
+  }
+  function bpRows(list, mode) {
+    return h.apply(null, ['ul', { class: 'bp-list' }].concat(list.map(function (x) {
+      var diff = x.c.prix != null ? r2(x.c.prix - x.prix) : null;
+      var btn = h('button', { type: 'button', class: 'bp-row', 'data-card': x.c.id },
+        h('span', { class: 'n', text: x.c.nom + (x.c.numero ? ' · ' + x.c.numero : '') }),
+        h('span', { class: 'p', text: eur.format(x.prix) }),
+        h('span', { class: 's', text: [x.date ? new Date(x.date).toLocaleDateString('fr-FR') : 'date inconnue', x.etat, x.lieu].filter(Boolean).join(' · ') }),
+        diff != null && Math.abs(diff) >= 0.005 ? h('span', { class: 'd ' + (diff > 0 ? 'ok' : 'ko'), text: diff > 0 ? eur.format(diff) + ' sous le prix conseillé' : eur.format(-diff) + ' au-dessus' }) : h('span'));
+      btn.addEventListener('click', function () { openSheet(x.c.id); });
+      return h('li', null, btn);
+    })));
+  }
+  function exportBilanCsv(list) {
+    var rows = [['Date', 'Carte', 'Extension', 'Numéro', 'Prix payé (€)', 'État', 'Acheté où', 'Prix conseillé actuel (€)']];
+    list.forEach(function (x) {
+      rows.push([x.date ? new Date(x.date).toLocaleDateString('fr-FR') : '', x.c.nom, x.c.serie, x.c.numero, String(x.prix).replace('.', ','), x.etat, x.lieu, x.c.prix != null ? String(x.c.prix).replace('.', ',') : '']);
+    });
+    var data = '﻿' + rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
+    downloadBlob(new Blob([data], { type: 'text/csv;charset=utf-8' }), 'carnet-achats.csv');
+  }
+  function renderBilanPage() {
+    var root = $('bp-body');
+    if (!root || $('view-bilan').hidden) return;
+    document.querySelectorAll('#bp-modes .chip-btn').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-bpmode') === bp.mode ? 'true' : 'false'); });
+    var now = new Date(), curY = now.getFullYear(), curM = now.getMonth();
+    var kids = [];
+    if (!state.loaded || !state.cards.length) {
+      root.replaceChildren(h('p', { class: 'bp-empty', text: 'Le bilan apparaîtra dès que vous aurez enregistré des cartes et des achats.' }));
+      return;
+    }
+    var rg = periodRange();
+    var all = allAchats();
+    var per = all.filter(function (x) { return inPeriod(x, rg); }).sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+
+    /* navigation dans le temps */
+    var label, canPrev = false, canNext = false;
+    if (bp.mode === 'mois') { label = MOIS_LONG[bp.m] + ' ' + bp.y; canPrev = true; canNext = bp.y * 12 + bp.m < curY * 12 + curM; }
+    else if (bp.mode === 'annee') { label = String(bp.y); canPrev = true; canNext = bp.y < curY; }
+    else if (bp.mode === '3m') label = '3 derniers mois';
+    else label = 'Depuis le début';
+    kids.push(h('div', { class: 'bp-nav' },
+      bp.mode === 'mois' || bp.mode === 'annee' ? h('button', { type: 'button', id: 'bp-prev', class: 'btn btn-ghost', 'aria-label': 'Période précédente', text: '‹', disabled: !canPrev, onclick: function () {
+        bpSet(function () { if (bp.mode === 'mois') { bp.m--; if (bp.m < 0) { bp.m = 11; bp.y--; } } else bp.y--; }, 'bp-prev');
+      } }) : null,
+      h('strong', { text: label }),
+      bp.mode === 'mois' || bp.mode === 'annee' ? h('button', { type: 'button', id: 'bp-next', class: 'btn btn-ghost', 'aria-label': 'Période suivante', text: '›', disabled: !canNext, onclick: function () {
+        bpSet(function () { if (bp.mode === 'mois') { bp.m++; if (bp.m > 11) { bp.m = 0; bp.y++; } } else bp.y++; }, 'bp-next');
+      } }) : null));
+
+    /* chiffres clés */
+    var total = r2(per.reduce(function (t, x) { return t + x.prix; }, 0));
+    var top = per.slice().sort(function (a, b) { return b.prix - a.prix; })[0];
+    kids.push(bpSection('Chiffres clés', null, bpGrid([
+      bpItem('Dépensé', eur.format(total), per.length + ' ' + plural(per.length, 'achat', 'achats')),
+      bpItem('Prix moyen', per.length ? eur.format(r2(total / per.length)) : '—', 'par carte'),
+      bpItem('Achat le plus cher', top ? eur.format(top.prix) : '—', top ? top.c.nom : 'aucun achat'),
+      bpItem('Achat le moins cher', per.length ? eur.format(per.reduce(function (t, x) { return Math.min(t, x.prix); }, Infinity)) : '—', per.length ? per.slice().sort(function (a, b) { return a.prix - b.prix; })[0].c.nom : 'aucun achat')
+    ])));
+
+    /* budget du mois */
+    var bY = bp.mode === 'mois' ? bp.y : curY, bM = bp.mode === 'mois' ? bp.m : curM;
+    var bStart = new Date(bY, bM, 1).getTime(), bEnd = new Date(bY, bM + 1, 1).getTime();
+    var bSpent = r2(all.filter(function (x) { return x.date != null && x.date >= bStart && x.date < bEnd; }).reduce(function (t, x) { return t + x.prix; }, 0));
+    var budget = budgetGet();
+    var bIn = h('input', { id: 'bp-budget', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'ex. 100', value: budget != null ? String(budget).replace('.', ',') : '' });
+    var bErr = h('p', { class: 'err', id: 'bp-budget-err', role: 'alert', hidden: true });
+    function saveBudget() {
+      var raw = bIn.value.trim();
+      if (!raw) { bpSet(function () { budgetSet(null); }, 'bp-budget'); return; }
+      var p = parsePrice(raw);
+      if (!p.ok || p.val == null || p.val <= 0) { bErr.hidden = false; bErr.textContent = 'Saisissez un montant en euros, par exemple 100.'; bIn.setAttribute('aria-invalid', 'true'); bIn.focus(); return; }
+      bpSet(function () { budgetSet(p.val); }, 'bp-budget');
+    }
+    bIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveBudget(); } });
+    var meterKids = [];
+    if (budget != null) {
+      var fill = h('span'); fill.style.width = Math.min(100, Math.round(bSpent / budget * 100)) + '%';
+      var over = bSpent > budget;
+      meterKids.push(h('div', { class: 'meter' + (over ? ' over' : ''), role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(budget), 'aria-valuenow': String(Math.min(bSpent, budget)), 'aria-label': 'Budget de ' + MOIS_LONG[bM] }, fill));
+      meterKids.push(h('p', { id: 'bp-budget-txt', text: eur.format(bSpent) + ' dépensés sur ' + eur.format(budget) + (over ? ' · dépassé de ' + eur.format(r2(bSpent - budget)) : ' · il reste ' + eur.format(r2(budget - bSpent))) }));
+    }
+    var bsec = bpSection('Budget de ' + MOIS_LONG[bM] + ' ' + bY, budget == null ? 'Fixez un montant mensuel pour suivre ce que vous dépensez.' : null,
+      h('div', { class: 'budget-row' }, h('div', { class: 'field' }, h('label', { for: 'bp-budget', text: 'Budget mensuel (€)' }), bIn), h('button', { type: 'button', id: 'bp-budget-save', class: 'btn btn-ghost', text: 'Enregistrer', onclick: saveBudget })),
+      bErr);
+    meterKids.forEach(function (k) { bsec.append(k); });
+    kids.push(bsec);
+
+    /* dépenses par mois */
+    var endY = bp.mode === 'annee' ? bp.y : (bp.mode === 'mois' ? bp.y : curY), endM = bp.mode === 'annee' ? 11 : (bp.mode === 'mois' ? bp.m : curM);
+    var months = [], i;
+    for (i = 11; i >= 0; i--) { var d0 = new Date(endY, endM - i, 1); months.push({ y: d0.getFullYear(), m: d0.getMonth(), total: 0, n: 0 }); }
+    all.forEach(function (x) {
+      if (x.date == null) return;
+      var d1 = new Date(x.date);
+      months.forEach(function (mo) { if (mo.y === d1.getFullYear() && mo.m === d1.getMonth()) { mo.total += x.prix; mo.n++; } });
+    });
+    var mmax = months.reduce(function (t, mo) { return Math.max(t, mo.total); }, 0);
+    var firstIdx = -1, lastIdx = -1;
+    months.forEach(function (mo, k) {
+      if (mo.n && firstIdx === -1) firstIdx = k;
+      if (mo.y * 12 + mo.m <= curY * 12 + curM) lastIdx = k;
+    });
+    var avgCount = firstIdx === -1 || lastIdx < firstIdx ? 0 : lastIdx - firstIdx + 1;
+    var avgMonth = avgCount ? r2(months.slice(firstIdx, lastIdx + 1).reduce(function (t, mo) { return t + mo.total; }, 0) / avgCount) : 0;
+    var chart = h.apply(null, ['div', { class: 'mchart', role: 'group', 'aria-label': 'Dépenses des 12 mois' }].concat(months.map(function (mo) {
+      var bar = h('span', { class: 'mbar' }); bar.style.height = (mmax ? Math.max(1, Math.round(mo.total / mmax * 100)) : 1) + '%';
+      var sel = bp.mode === 'mois' && mo.y === bp.y && mo.m === bp.m;
+      var col = h('button', { type: 'button', class: 'mcol', 'aria-current': sel ? 'true' : null, 'aria-label': MOIS[mo.m] + ' ' + mo.y + ' : ' + eur.format(r2(mo.total)) }, bar, h('span', { class: 'mlab', text: MOIS[mo.m].replace('.', '') }));
+      col.addEventListener('click', function () { bpSet(function () { bp.mode = 'mois'; bp.y = mo.y; bp.m = mo.m; try { localStorage.setItem('carnet-bilan-mode', 'mois'); } catch (e) { /* facultatif */ } }, null); });
+      return col;
+    })));
+    var selMo = months.filter(function (mo) { return bp.mode === 'mois' && mo.y === bp.y && mo.m === bp.m; })[0];
+    kids.push(bpSection('Dépenses par mois', 'Touchez un mois pour le voir en détail.', chart,
+      h('p', { id: 'bp-avg', text: avgCount ? 'Moyenne mensuelle : ' + eur.format(avgMonth) + (selMo ? ' · ' + MOIS_LONG[selMo.m] + ' : ' + eur.format(r2(selMo.total)) : '') : 'Aucun achat daté sur ces 12 mois.' })));
+
+    /* achats de la période */
+    var shown = per.slice(0, 40);
+    kids.push(bpSection('Achats · ' + label.toLowerCase(), null,
+      per.length ? bpRows(shown) : h('p', { class: 'bp-empty', text: 'Aucun achat enregistré sur cette période.' }),
+      per.length > shown.length ? h('p', { class: 'bp-note', text: '… et ' + (per.length - shown.length) + ' autres (visibles dans l’export CSV).' }) : null,
+      per.length ? h('div', { class: 'foot-row' }, h('button', { type: 'button', id: 'bp-csv', class: 'btn btn-ghost', text: 'Exporter ces achats (CSV)', onclick: function () { exportBilanCsv(per); } })) : null));
+
+    if (per.length) {
+      /* bonnes affaires / au-dessus */
+      var withPrice = per.filter(function (x) { return x.c.prix != null; });
+      var under = withPrice.filter(function (x) { return x.c.prix - x.prix >= 0.005; }).sort(function (a, b) { return (b.c.prix - b.prix) - (a.c.prix - a.prix); });
+      var overL = withPrice.filter(function (x) { return x.prix - x.c.prix >= 0.005; }).sort(function (a, b) { return (b.prix - b.c.prix) - (a.prix - a.c.prix); });
+      var saved = r2(under.reduce(function (t, x) { return t + x.c.prix - x.prix; }, 0));
+      var excess = r2(overL.reduce(function (t, x) { return t + x.prix - x.c.prix; }, 0));
+      kids.push(bpSection('Bonnes affaires', 'Comparées au prix conseillé actuel de chaque carte.', bpGrid([
+        bpItem('Sous le prix conseillé', String(under.length), eur.format(saved) + ' économisés'),
+        bpItem('Au-dessus du prix conseillé', String(overL.length), eur.format(excess) + ' payés en trop')
+      ]), under.length ? bpRows(under.slice(0, 5)) : null));
+      if (overL.length) kids.push(bpSection('Achats au-dessus du prix conseillé', 'Pour ajuster votre « j’enchéris jusqu’à ».', bpRows(overL.slice(0, 5))));
+
+      /* états */
+      var etats = ETATS.map(function (e) {
+        var l = per.filter(function (x) { return x.etat === e[0]; });
+        return { label: e[0] + ' – ' + e[1], value: l.length, sub: l.length ? 'prix moyen ' + eur.format(r2(l.reduce(function (t, x) { return t + x.prix; }, 0) / l.length)) : '' };
+      }).filter(function (r) { return r.value > 0; });
+      kids.push(bpSection('Par état de la carte', null, bpBars(etats, function (v) { return v + ' ' + plural(v, 'carte', 'cartes'); })));
+
+      /* catégories */
+      var cats = groupBy(per, function (x) { var cs = x.c.categories || []; return cs.length ? cs : ['Sans catégorie']; });
+      kids.push(bpSection('Par catégorie', 'Une carte compte dans chacune de ses catégories : le total des lignes peut dépasser le total dépensé.',
+        bpBars(cats.slice(0, 10).map(function (g) { return { label: g.label, value: g.value, sub: g.n + ' ' + plural(g.n, 'achat', 'achats') }; }), function (v) { return eur.format(v); })));
+
+      /* extensions */
+      var series = groupBy(per, function (x) { return [x.c.serie ? x.c.serie : 'Sans extension']; });
+      var topS = series.slice(0, 8), rest = series.slice(8);
+      var rowsS = topS.map(function (g) { return { label: g.label, value: g.value, sub: g.n + ' ' + plural(g.n, 'achat', 'achats') }; });
+      if (rest.length) rowsS.push({ label: 'Autres extensions (' + rest.length + ')', value: r2(rest.reduce(function (t, g) { return t + g.value; }, 0)), sub: rest.reduce(function (t, g) { return t + g.n; }, 0) + ' achats' });
+      kids.push(bpSection('Par extension', null, bpBars(rowsS, function (v) { return eur.format(v); })));
+
+      /* lieux */
+      var lieux2 = groupBy(per, function (x) { return [x.lieu || 'Non renseigné']; });
+      kids.push(bpSection('Par lieu d’achat', lieux2.length === 1 && lieux2[0].label === 'Non renseigné' ? 'Indiquez « Acheté où » lors des prochains achats pour voir cette répartition.' : null,
+        bpBars(lieux2.map(function (g) { return { label: g.label, value: g.value, sub: g.n + ' ' + plural(g.n, 'achat', 'achats') }; }), function (v) { return eur.format(v); })));
+    }
+
+    /* reste à acheter */
+    var todo = state.cards.filter(function (c) { return c.statut !== 'acquise'; });
+    var reste = r2(todo.reduce(function (t, c) { return t + (c.prix || 0); }, 0));
+    var prioT = todo.filter(function (c) { return c.priorite; });
+    var prioSum = r2(prioT.reduce(function (t, c) { return t + (c.prix || 0); }, 0));
+    var noP = todo.filter(function (c) { return c.prix == null; }).length;
+    var r3start = new Date(curY, curM - 2, 1).getTime();
+    var r3 = all.filter(function (x) { return x.date != null && x.date >= r3start; }).reduce(function (t, x) { return t + x.prix; }, 0) / 3;
+    kids.push(bpSection('Reste à acheter', 'Toutes périodes.', bpGrid([
+      bpItem('Au prix conseillé', eur.format(reste), todo.length + ' ' + plural(todo.length, 'carte', 'cartes') + (noP ? ' dont ' + noP + ' sans prix' : '')),
+      bpItem('★ Prioritaires', eur.format(prioSum), prioT.length + ' ' + plural(prioT.length, 'carte', 'cartes')),
+      bpItem('Au rythme actuel', r3 > 0 && reste > 0 ? '≈ ' + Math.ceil(reste / r3) + ' mois' : '—', r3 > 0 ? 'moyenne des 3 derniers mois : ' + eur.format(r2(r3)) : 'pas d’achat récent')
+    ])));
+
+    /* valeur de la collection */
+    var acq = state.cards.filter(function (c) { return c.statut === 'acquise'; });
+    var value = 0, vCmp = 0, pCmp = 0, paidAll = 0, noAchat = 0;
+    acq.forEach(function (c) {
+      var l = achatsOf(c), q = Math.max(1, l.length), paid = l.reduce(function (t, a) { return t + a.prix; }, 0);
+      paidAll += paid;
+      if (!l.length) noAchat++;
+      if (c.prix != null) { value += q * c.prix; if (l.length) { vCmp += l.length * c.prix; pCmp += paid; } }
+    });
+    var gap = r2(vCmp - pCmp);
+    kids.push(bpSection('Valeur de la collection', 'Estimation d’après les prix conseillés actuels, pas un gain réalisé. Toutes périodes.', bpGrid([
+      bpItem('Valeur estimée', eur.format(r2(value)), acq.length + ' ' + plural(acq.length, 'carte acquise', 'cartes acquises')),
+      bpItem('Payé', eur.format(r2(paidAll)), 'cartes avec achat enregistré'),
+      bpItem('Écart', (gap > 0 ? '+' : '') + eur.format(gap), pCmp > 0 ? (gap >= 0 ? '+' : '') + Math.round(gap / pCmp * 100) + ' % sur ce qui a été payé' : 'pas encore comparable')
+    ]), noAchat ? h('p', { class: 'bp-note', id: 'bp-noachat', text: noAchat + ' ' + plural(noAchat, 'carte acquise', 'cartes acquises') + ' sans achat enregistré (prix payé non compté).' }) : null,
+      noAchat ? h('div', { class: 'foot-row' }, h('button', { type: 'button', id: 'bp-see-acq', class: 'btn btn-ghost', text: 'Voir les cartes acquises', onclick: function () { setFilter('acquise'); renderResults(); go('rechercher'); } })) : null));
+
+    root.replaceChildren.apply(root, kids.filter(Boolean));
+    if (bp.focus) { var f = document.getElementById(bp.focus); if (f && !f.disabled) f.focus({ preventScroll: true }); bp.focus = null; }
+  }
+
   /* ---------- Navigation ---------- */
-  function currentView() { return location.hash === '#ajouter' ? 'ajouter' : 'rechercher'; }
+  function currentView() { return location.hash === '#ajouter' ? 'ajouter' : location.hash === '#bilan' ? 'bilan' : 'rechercher'; }
   function showView(v) {
     $('view-search').hidden = v !== 'rechercher';
     $('view-add').hidden = v !== 'ajouter';
-    ['rechercher', 'ajouter'].forEach(function (name) {
+    $('view-bilan').hidden = v !== 'bilan';
+    if (v === 'bilan') renderBilanPage();
+    ['rechercher', 'ajouter', 'bilan'].forEach(function (name) {
       var t = $('tab-' + name);
       if (name === v) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
@@ -2231,6 +2544,14 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
 
   /* ---------- Événements ---------- */
   window.addEventListener('hashchange', function () { showView(currentView()); });
+  document.querySelectorAll('#bp-modes .chip-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      bp.mode = b.getAttribute('data-bpmode');
+      var n = new Date(); if (bp.mode === 'mois' || bp.mode === 'annee') { if (bp.y > n.getFullYear() || (bp.mode === 'mois' && bp.y * 12 + bp.m > n.getFullYear() * 12 + n.getMonth())) { bp.y = n.getFullYear(); bp.m = n.getMonth(); } }
+      try { localStorage.setItem('carnet-bilan-mode', bp.mode); } catch (e) { /* facultatif */ }
+      renderBilanPage();
+    });
+  });
   document.querySelectorAll('.tab').forEach(function (t) {
     t.addEventListener('click', function () {
       var v = t.getAttribute('data-view');
