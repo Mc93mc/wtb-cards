@@ -353,11 +353,45 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
 .bp-row .n { font-weight: 600; overflow-wrap: anywhere; }
 .bp-row .p { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .bp-row .s { font-size: 12px; color: var(--muted); }
+.remind.info { border-color: var(--accent); background: var(--accent-soft); }
+.achat-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.achat-list li.sold > span:first-child { opacity: .85; }
+.achat-list .sale { color: var(--accent); font-weight: 600; font-size: 13px; }
+.achat-list li.sale-form { display: flex; flex-direction: column; align-items: stretch; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); }
+.sale-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.sale-fields .field { flex: 1 1 100px; }
+.dup-group { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .bp-row .d { font-size: 12px; text-align: right; font-weight: 600; }
 .bp-row .d.ok { color: var(--ok); }
 .bp-row .d.ko { color: var(--danger); }
 .budget-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .budget-row .field { flex: 1 1 140px; }
+
+/* Impression */
+#print-root { display: none; }
+.pr-table { width: 100%; border-collapse: collapse; }
+@media print {
+  @page { margin: 12mm; }
+  body > *:not(#print-root) { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  #print-root { display: block; font: 11pt/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #000; }
+  #print-root h1 { font-size: 17pt; margin: 0 0 1mm; }
+  .pr-meta { font-size: 9pt; margin: 0 0 4mm; color: #333; }
+  .pr-table th { text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1.5px solid #000; padding: 1.5mm 2mm; }
+  .pr-table td { padding: 1.7mm 2mm; border-bottom: .5px solid #999; vertical-align: middle; }
+  .pr-table tr { break-inside: avoid; }
+  .pr-table thead { display: table-header-group; }
+  .pr-grp th { background: #e6e6e6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 9.5pt; text-transform: none; letter-spacing: 0; border-top: 1px solid #000; }
+  .pr-box { display: inline-block; width: 4.8mm; height: 4.8mm; border: 1.3px solid #000; vertical-align: middle; }
+  .pr-name { font-weight: 700; }
+  .pr-sub { font-size: 8.5pt; color: #333; }
+  .pr-price { text-align: right; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pr-table th.pr-price { text-align: right; }
+  .pr-table th { white-space: nowrap; }
+  .pr-blank { width: 30mm; }
+  .pr-img { width: 9mm; height: auto; display: block; }
+  .pr-foot { margin-top: 4mm; font-size: 9pt; }
+}
 
 /* Onglets et message */
 .tabs {
@@ -389,6 +423,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     </header>
 
     <div id="remind" class="remind" role="status" hidden></div>
+    <div id="px-banner" class="remind info" role="status" hidden></div>
 
     <label class="sr" for="q">Rechercher une carte</label>
     <div class="searchbox">
@@ -412,6 +447,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       <div class="seg" id="flag-chips" role="group" aria-labelledby="flag-lbl">
         <button type="button" class="chip-btn" data-flag="prio" aria-pressed="false">★ Prioritaires</button>
         <button type="button" class="chip-btn" data-flag="old" aria-pressed="false">Prix ancien (+30 j)</button>
+        <button type="button" class="chip-btn" data-flag="baisse" aria-pressed="false">Prix en baisse</button>
       </div>
     </div>
     <div id="cat-filter" class="cat-filter" hidden>
@@ -437,6 +473,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         <option value="nom">Nom (A → Z)</option>
         <option value="serie">Extension et numéro</option>
         <option value="ancien">Prix le plus ancien d’abord</option>
+        <option value="baisse">Plus forte baisse de prix</option>
         <option value="prio">Prioritaires d’abord</option>
       </select>
     </div>
@@ -449,13 +486,59 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     </div>
     <div id="results" class="grid"></div>
     <div id="empty" class="empty" hidden></div>
+    <div class="foot" id="px-foot">
+      <h2 class="foot-h">Prix automatiques</h2>
+      <p class="hint" id="px-info">Met à jour d’un coup les prix des cartes qui ont un lien Zebradex, à partir du fichier prix.json que votre dépôt GitHub renouvelle chaque semaine.</p>
+      <label class="check"><input type="checkbox" id="px-own"> Remplacer aussi les prix que j’ai fixés moi-même</label>
+      <div class="foot-row">
+        <button type="button" id="px-go" class="btn btn-primary">Mettre à jour les prix</button>
+        <button type="button" id="px-links" class="btn btn-ghost">Copier les liens Zebradex</button>
+      </div>
+      <p class="hint" id="px-msg" aria-live="polite"></p>
+    </div>
+    <div class="foot" id="dup-foot" hidden>
+      <h2 class="foot-h">Cartes en double</h2>
+      <div id="dup-body"></div>
+    </div>
+    <div class="foot" id="print-foot">
+      <h2 class="foot-h">Liste à imprimer</h2>
+      <p class="hint">Une page simple à cocher avant un live : cartes, extension, prix conseillé et une case libre pour noter votre enchère maximale.</p>
+      <div class="field">
+        <label for="pr-scope">Cartes à lister</label>
+        <select id="pr-scope" class="input">
+          <option value="todo">Toutes les cartes à acheter</option>
+          <option value="prio">Prioritaires seulement (★)</option>
+          <option value="shown">Celles affichées dans la liste (filtres et recherche)</option>
+          <option value="all">Toutes les cartes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="pr-sort">Classement</label>
+        <select id="pr-sort" class="input">
+          <option value="serie">Par extension et numéro</option>
+          <option value="prio">Prioritaires d’abord</option>
+          <option value="prix-desc">Prix décroissant</option>
+          <option value="nom">Nom (A → Z)</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="pr-photo"> Avec petites photos</label>
+      <div class="foot-row"><button type="button" id="pr-go" class="btn btn-primary">Imprimer la liste</button></div>
+      <p class="hint" id="pr-msg" aria-live="polite"></p>
+    </div>
     <div class="foot">
       <h2 class="foot-h">Sauvegarde</h2>
       <p class="hint" id="backup-info"></p>
       <div class="foot-row">
         <button type="button" id="backup" class="btn btn-primary" hidden>Sauvegarder avec les photos</button>
+        <button type="button" id="backup-share" class="btn btn-ghost" hidden>Partager la sauvegarde</button>
         <button type="button" id="restore" class="btn btn-ghost">Restaurer une sauvegarde</button>
+        <button type="button" id="restore-paste" class="btn btn-ghost">Coller une sauvegarde</button>
         <button type="button" id="export" class="btn btn-ghost" hidden>Exporter en CSV</button>
+      </div>
+      <div id="paste-box" hidden>
+        <label for="paste-text" class="hint">Collez ici le texte JSON copié (par exemple depuis l’extension Chrome).</label>
+        <textarea id="paste-text" class="input" rows="4" spellcheck="false" autocomplete="off" placeholder='{"app":"carnet-cartes-pokemon", …}'></textarea>
+        <div class="foot-row"><button type="button" id="paste-restore" class="btn btn-primary">Restaurer ce texte</button></div>
       </div>
       <input id="restore-file" class="sr" type="file" accept=".json,application/json" tabindex="-1" aria-label="Fichier de sauvegarde">
       <p class="err" id="restore-err" role="alert" hidden></p>
@@ -654,6 +737,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
 
 <div id="toast" class="toast" role="status" hidden></div>
 
+<div id="print-root" aria-hidden="true"></div>
 <script>
 (function () {
   document.documentElement.lang = 'fr';
@@ -665,7 +749,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     db: null,
     filter: 'all', openId: null, openerId: null, confirmDelete: false, busy: false, sheetSig: '',
     editingId: null, saving: false, photoBlob: null, photoPreview: null, removePhoto: false, remoteUrl: null, photoSource: null, shared: null,
-    formCats: new Set(), cats: new Set(), catMode: 'or', todo: new Set(), flags: new Set(), sort: 'recent', fuzzy: false, pasteRows: [], bid: '', rows: true
+    formCats: new Set(), cats: new Set(), catMode: 'or', dupConfirm: null, saleOpen: null, todo: new Set(), flags: new Set(), sort: 'recent', fuzzy: false, pasteRows: [], bid: '', rows: true
   };
 
   /* ---------- Stockage dans le téléphone (IndexedDB) ---------- */
@@ -1032,9 +1116,9 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     if (y == null) return -1;
     return dir * (x - y);
   }
-  function sortFn() {
+  function sortFn(key) {
     var byRecent = function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); };
-    switch (state.sort) {
+    switch (key || state.sort) {
       case 'prix-desc': return function (a, b) { return cmpNum(a.prix, b.prix, -1) || byRecent(a, b); };
       case 'prix-asc': return function (a, b) { return cmpNum(a.prix, b.prix, 1) || byRecent(a, b); };
       case 'nom': return function (a, b) { return norm(a.nom).localeCompare(norm(b.nom)) || byRecent(a, b); };
@@ -1042,6 +1126,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         return norm(a.serie).localeCompare(norm(b.serie)) || cmpNum(parseInt(a.numero, 10) || null, parseInt(b.numero, 10) || null, 1) || norm(a.nom).localeCompare(norm(b.nom));
       };
       case 'ancien': return function (a, b) { return cmpNum(a.prix != null ? priceDate(a) : null, b.prix != null ? priceDate(b) : null, 1) || byRecent(a, b); };
+      case 'baisse': return function (a, b) { var ta = trendOf(a), tb = trendOf(b); return cmpNum(ta ? ta.pct : null, tb ? tb.pct : null, 1) || byRecent(a, b); };
       case 'prio': return function (a, b) { return (b.priorite ? 1 : 0) - (a.priorite ? 1 : 0) || byRecent(a, b); };
       default: return byRecent;
     }
@@ -1068,6 +1153,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       list = list.filter(function (c) {
         if (state.flags.has('prio') && !c.priorite) return false;
         if (state.flags.has('old') && !isOldPrice(c)) return false;
+        if (state.flags.has('baisse')) { var tb = trendOf(c); if (!tb || tb.rounded >= 0) return false; }
         return true;
       });
     }
@@ -1087,8 +1173,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     return found.sort(function (a, b) { return score(b) - score(a) || sorter(a, b); });
   }
   function tile(c) {
-    var nAch = achatsOf(c).length;
-    var badge = c.statut === 'acquise' ? h('span', { class: 'badge', text: nAch > 1 ? 'Acquise ×' + nAch : 'Acquise' }) : null;
+    var nAch = ownedOf(c).length;
+    var badge = c.statut === 'acquise' ? h('span', { class: 'badge', text: achatsOf(c).length && !nAch ? 'Vendue' : nAch > 1 ? 'Acquise ×' + nAch : 'Acquise' }) : null;
     var sub = h('span', { class: 't-sub' });
     if (c.serie) sub.append(c.serie);
     if (c.serie && c.numero) sub.append(' · ');
@@ -1127,10 +1213,11 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     state.cards.forEach(function (c) {
       achatsOf(c).forEach(function (a) {
         spent += a.prix; n++;
-        if (c.prix != null && a.prix < c.prix) { saved += c.prix - a.prix; deals++; }
+        var refP = typeof a.prixRef === 'number' ? a.prixRef : c.prix;
+        if (refP != null && a.prix < refP) { saved += refP - a.prix; deals++; }
       });
     });
-    var acq = state.cards.filter(function (c) { return c.statut === 'acquise'; }).length;
+    var acq = state.cards.filter(function (c) { return c.statut === 'acquise' && (!achatsOf(c).length || ownedOf(c).length); }).length;
     var todo = state.cards.filter(function (c) { return c.statut !== 'acquise'; });
     var reste = todo.reduce(function (t, c) { return t + (c.prix || 0); }, 0);
     var noPrice = todo.filter(function (c) { return c.prix == null; }).length;
@@ -1183,7 +1270,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       return;
     }
     var todoTxt = state.todo.size ? ' · ' + Array.from(state.todo).map(function (t) { return t === 'photo' ? 'sans photo' : 'sans prix'; }).join(' + ') : '';
-    var flagTxt = state.flags.size ? ' · ' + Array.from(state.flags).map(function (t) { return t === 'prio' ? 'prioritaires' : 'prix ancien'; }).join(' + ') : '';
+    var flagTxt = state.flags.size ? ' · ' + Array.from(state.flags).map(function (t) { return t === 'prio' ? 'prioritaires' : t === 'baisse' ? 'prix en baisse' : 'prix ancien'; }).join(' + ') : '';
     var catTxt = state.cats.size ? ' · ' + Array.from(state.cats).join(state.catMode === 'and' ? ' + ' : ' ou ') : '';
     $('count').textContent = list.length + ' ' + plural(list.length, 'carte', 'cartes') + catTxt + todoTxt + flagTxt + (state.fuzzy ? ' · résultats approchants pour « ' + q + ' »' : '');
     res.classList.toggle('rows', state.rows);
@@ -1202,12 +1289,15 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     renderExport();
     renderFormCats();
     renderBilanPage();
+    renderDuplicates();
+    renderPrintHint();
     renderSheet(false);
   }
 
   /* ---------- Fiche ---------- */
   function openSheet(id) {
     state.openId = id;
+    state.saleOpen = null;
     state.bid = '';
     state.openerId = id;
     state.confirmDelete = false;
@@ -1287,7 +1377,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       });
       histEl = h('details', { class: 'histo', id: 'histo' }, h('summary', { text: 'Historique des prix (' + hist.length + ')' }), hul);
     }
-    var owned = achatsOf(c);
+    var owned = ownedOf(c);
     var haveEl = owned.length ? h('p', { class: 'have', id: 'bid-have' }) : null;
     var verdict = h('div', { class: 'verdict', id: 'bid-out', 'aria-live': 'polite' });
     var bidIn = h('input', { id: 'bid-in', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'ex. 12,50', value: state.bid });
@@ -1310,7 +1400,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         haveEl.textContent = haveTxt;
       }
       if (ref == null) { verdict.textContent = 'Aucun prix ni maximum enregistré pour cette carte.'; return; }
-      if (!bidIn.value.trim() || !bid.ok || bid.val == null) { verdict.textContent = 'Tapez le prix de l’enchère pour le comparer à ' + refName + ' (' + eur.format(ref) + ').'; return; }
+      if (!bidIn.value.trim() || !bid.ok || bid.val == null) { verdict.textContent = 'Tapez le prix de l’enchère pour le comparer ' + (/^le /.test(refName) ? 'au ' + refName.slice(3) : 'à ' + refName) + ' (' + eur.format(ref) + ').'; return; }
       var ship = fee.ok && fee.val != null ? fee.val : 0;
       var total = Math.round((bid.val + ship) * 100) / 100;
       var feeNote = ship ? ' avec ' + eur.format(ship) + ' de livraison' : '';
@@ -1381,6 +1471,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   function achatsOf(c) { return Array.isArray(c.achats) ? c.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix); }) : []; }
   var ETATS = [['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['P', 'Played'], ['PO', 'Poor']];
   function etatOf(a) { return a && ETATS.some(function (e) { return e[0] === a.etat; }) ? a.etat : 'NM'; }
+  function venteOf(a) {
+    var v = a && a.vente;
+    return v && typeof v.prix === 'number' && isFinite(v.prix) && v.prix >= 0 ? { prix: v.prix, date: Number(v.date) > 0 ? Number(v.date) : null, frais: typeof v.frais === 'number' && isFinite(v.frais) && v.frais > 0 ? v.frais : 0 } : null;
+  }
+  function venteClean(v) { return venteOf({ vente: v }); }
+  function ownedOf(c) { return achatsOf(c).filter(function (a) { return !venteOf(a); }); }
+  function venteGain(a) { var v = venteOf(a); return v ? Math.round((v.prix - v.frais - a.prix) * 100) / 100 : null; }
   function achatStats(list) {
     var prix = list.map(function (a) { return a.prix; });
     var sum = prix.reduce(function (t, v) { return t + v; }, 0);
@@ -1414,7 +1511,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         h('div', { class: 'achat-stat' }, h('span', { text: 'Prix moyen' }), h('strong', { id: 'ach-avg', text: eur.format(st.avg) })),
         h('div', { class: 'achat-stat' }, h('span', { text: 'Prix min' }), h('strong', { id: 'ach-min', text: eur.format(st.min) })),
         h('div', { class: 'achat-stat' }, h('span', { text: 'Prix max' }), h('strong', { id: 'ach-max', text: eur.format(st.max) }))));
-      box.append(h('p', { class: 'achat-count', text: st.n + (st.n > 1 ? ' exemplaires achetés' : ' exemplaire acheté') }));
+      var nSold = list.filter(function (a) { return venteOf(a); }).length;
+      box.append(h('p', { class: 'achat-count', text: st.n + (st.n > 1 ? ' exemplaires achetés' : ' exemplaire acheté') + (nSold ? ' · ' + nSold + ' ' + plural(nSold, 'vendu', 'vendus') : '') }));
       var ul = h('ul', { class: 'achat-list' });
       list.forEach(function (a, i) {
         var del = h('button', { type: 'button', class: 'btn btn-danger btn-sm', 'data-achat': String(i), text: 'Retirer', 'aria-label': 'Retirer l’achat à ' + eur.format(a.prix) });
@@ -1423,11 +1521,43 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
           if (!armed) { armed = true; del.textContent = 'Confirmer ?'; setTimeout(function () { armed = false; del.textContent = 'Retirer'; }, 4000); return; }
           saveAchats(c, function (l) { l.splice(i, 1); return l; }, 'Achat retiré.');
         });
-        ul.append(h('li', null,
+        var v = venteOf(a), key = c.id + ':' + i, gain = venteGain(a);
+        var saleBtn = v
+          ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'data-unsell': String(i), text: 'Annuler la vente', onclick: function () { saveAchats(c, function (l) { delete l[i].vente; return l; }, 'Vente annulée.'); } })
+          : h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'data-sell': String(i), text: 'Vendu…', 'aria-label': 'Marquer cet exemplaire comme vendu', onclick: function () { state.saleOpen = key; renderSheet(true); var f = document.getElementById('sale-prix'); if (f) f.focus(); } });
+        ul.append(h('li', { class: v ? 'sold' : null },
           h('span', null, h('strong', { text: eur.format(a.prix) }), a.date ? h('span', { class: 'when', text: ' · ' + new Date(a.date).toLocaleDateString('fr-FR') }) : null,
             h('span', { class: 'etat', text: ' · ' + etatOf(a) }), a.lieu ? h('span', { class: 'when', text: ' · ' + a.lieu }) : null,
-            c.prix != null && a.prix < c.prix ? h('span', { class: 'deal', text: ' · ✓ ' + eur.format(Math.round((c.prix - a.prix) * 100) / 100) + ' sous le prix conseillé' }) : null),
-          del));
+            typeof a.prixRef === 'number' ? h('span', { class: 'when', text: ' · conseillé alors ' + eur.format(a.prixRef) }) : null,
+            (function () {
+              var ref = typeof a.prixRef === 'number' ? a.prixRef : c.prix;
+              return !v && ref != null && ref - a.prix >= 0.005 ? h('span', { class: 'deal', text: ' · ✓ ' + eur.format(Math.round((ref - a.prix) * 100) / 100) + ' sous le prix conseillé' + (typeof a.prixRef === 'number' ? ' du jour' : '') }) : null;
+            })(),
+            v ? h('span', { class: 'sale', text: ' · Vendu ' + eur.format(v.prix) + (v.date ? ' le ' + new Date(v.date).toLocaleDateString('fr-FR') : '') + (v.frais ? ' (frais ' + eur.format(v.frais) + ')' : '') + ' · ' + (gain >= 0 ? '+' : '−') + eur.format(Math.abs(gain)) + (gain >= 0 ? ' de gain' : ' de perte') }) : null),
+          h('span', { class: 'achat-btns' }, saleBtn, del)));
+        if (state.saleOpen === key && !v) {
+          var spIn = h('input', { id: 'sale-prix', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'ex. 30', value: c.prix != null ? String(c.prix).replace('.', ',') : '' });
+          var sdIn = h('input', { id: 'sale-date', class: 'input', type: 'date', value: toInputDate(Date.now()) });
+          var sfIn = h('input', { id: 'sale-frais', class: 'input', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0' });
+          var sErr = h('p', { class: 'err', id: 'sale-err', role: 'alert', hidden: true });
+          var saveSale = function () {
+            var p1 = parsePrice(spIn.value), p2 = parsePrice(sfIn.value);
+            if (!spIn.value.trim() || !p1.ok || p1.val == null) { sErr.hidden = false; sErr.textContent = 'Saisissez le prix de vente en euros, par exemple 30.'; spIn.focus(); return; }
+            if (sfIn.value.trim() && (!p2.ok || p2.val == null)) { sErr.hidden = false; sErr.textContent = 'Les frais doivent être un montant en euros, ou rien.'; sfIn.focus(); return; }
+            var when = fromInputDate(sdIn.value) || Date.now();
+            state.saleOpen = null;
+            saveAchats(c, function (l) { l[i].vente = { prix: p1.val, date: when, frais: p2.val || 0 }; return l; }, 'Vente enregistrée.');
+          };
+          spIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveSale(); } });
+          ul.append(h('li', { class: 'sale-form' },
+            h('div', { class: 'sale-fields' },
+              h('div', { class: 'field' }, h('label', { for: 'sale-prix', text: 'Prix de vente (€)' }), spIn),
+              h('div', { class: 'field' }, h('label', { for: 'sale-date', text: 'Vendu le' }), sdIn),
+              h('div', { class: 'field' }, h('label', { for: 'sale-frais', text: 'Frais de vente (€)' }), sfIn)),
+            sErr,
+            h('div', { class: 'foot-row' }, h('button', { type: 'button', id: 'sale-save', class: 'btn btn-primary btn-sm', text: 'Enregistrer la vente', onclick: saveSale }),
+              h('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Annuler', onclick: function () { state.saleOpen = null; renderSheet(true); } }))));
+        }
       });
       box.append(ul);
     } else {
@@ -1449,7 +1579,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       var p = parsePrice(pIn.value);
       if (!pIn.value.trim() || !p.ok || p.val == null) { err.hidden = false; err.textContent = 'Saisissez le prix payé en euros, par exemple 12,50.'; pIn.setAttribute('aria-invalid', 'true'); pIn.focus(); return; }
       var when = fromInputDate(dIn.value) || Date.now();
-      saveAchats(c, function (l) { var lv = lIn.value.trim().slice(0, 40); try { localStorage.setItem('carnet-dernier-lieu', lv); } catch (e) { /* facultatif */ } l.push({ prix: p.val, date: when, etat: eIn.value, lieu: lv }); return l; }, 'Achat ajouté.').then(function (ok) {
+      saveAchats(c, function (l) { var lv = lIn.value.trim().slice(0, 40); try { localStorage.setItem('carnet-dernier-lieu', lv); } catch (e) { /* facultatif */ } l.push({ prix: p.val, date: when, etat: eIn.value, lieu: lv, prixRef: c.prix != null ? c.prix : null }); return l; }, 'Achat ajouté.').then(function (ok) {
         if (ok) { var again = document.getElementById('ach-prix'); if (again) again.focus(); }
       });
     }
@@ -1739,6 +1869,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       h('p', { text: text }),
       h('div', { class: 'foot-row' },
         h('button', { type: 'button', id: 'remind-go', class: 'btn btn-primary', text: 'Sauvegarder maintenant', onclick: backupAll }),
+        canShareFiles() ? h('button', { type: 'button', id: 'remind-share', class: 'btn btn-ghost', text: 'Partager', onclick: shareBackup }) : null,
         h('button', { type: 'button', id: 'remind-later', class: 'btn btn-ghost', text: 'Plus tard', onclick: function () {
           try { localStorage.setItem(REMIND_KEY, String(Date.now())); } catch (e) { /* facultatif */ }
           renderRemind();
@@ -1756,22 +1887,30 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       ? 'Dernière sauvegarde : ' + new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '.'
       : 'Aucune sauvegarde pour l’instant. Le fichier contient les cartes et les photos.';
   }
+  function backupName() {
+    var d = new Date();
+    return 'carnet-pokemon-sauvegarde-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+  }
+  async function buildBackup() {
+    var out = [];
+    for (var i = 0; i < state.cards.length; i++) {
+      var c = Object.assign({}, state.cards[i]);
+      var blob = c.photoBlob;
+      delete c.photoBlob;
+      c.photo = blob ? await blobToDataUrl(blob) : null;
+      out.push(c);
+    }
+    return new Blob([JSON.stringify({ app: 'carnet-cartes-pokemon', version: 1, exportedAt: Date.now(), cards: out })], { type: 'application/json' });
+  }
+  function cardsSig() { return state.cards.length + ':' + state.cards.reduce(function (t, c) { return Math.max(t, c.updatedAt || 0); }, 0); }
+  function canShareFiles() {
+    try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.json', { type: 'application/json' })] })); } catch (e) { return false; }
+  }
   async function backupAll() {
     $('backup').disabled = true;
     var rgo = $('remind-go'); if (rgo) rgo.disabled = true;
     try {
-      var out = [];
-      for (var i = 0; i < state.cards.length; i++) {
-        var c = Object.assign({}, state.cards[i]);
-        var blob = c.photoBlob;
-        delete c.photoBlob;
-        c.photo = blob ? await blobToDataUrl(blob) : null;
-        out.push(c);
-      }
-      var json = JSON.stringify({ app: 'carnet-cartes-pokemon', version: 1, exportedAt: Date.now(), cards: out });
-      var d = new Date();
-      var name = 'carnet-pokemon-sauvegarde-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
-      downloadBlob(new Blob([json], { type: 'application/json' }), name);
+      downloadBlob(await buildBackup(), backupName());
       markBackup();
       renderBackupInfo();
       toast('Sauvegarde enregistrée dans vos téléchargements.');
@@ -1779,6 +1918,30 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       toast('La sauvegarde n’a pas fonctionné. Réessayez.');
     } finally {
       $('backup').disabled = false;
+    }
+  }
+  /* Partage : le fichier est préparé au premier appui ; si Android a laissé expirer l'autorisation de partager,
+     le deuxième appui l'envoie aussitôt (fichier déjà prêt). */
+  async function shareBackup() {
+    var btns = ['backup-share', 'remind-share'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    function lock(v) { btns.forEach(function (b) { b.disabled = v; }); }
+    var sig = cardsSig();
+    var file = state.shareCache && state.shareCache.sig === sig ? state.shareCache.file : null;
+    lock(true);
+    try {
+      if (!file) {
+        file = new File([await buildBackup()], backupName(), { type: 'application/json' });
+        state.shareCache = { sig: sig, file: file };
+      }
+      await navigator.share({ files: [file], title: 'Sauvegarde du carnet de cartes Pokémon' });
+      markBackup(); renderBackupInfo(); state.shareCache = null;
+      toast('Sauvegarde partagée.');
+    } catch (e) {
+      if (e && e.name === 'AbortError') { /* partage annulé */ }
+      else if (e && e.name === 'NotAllowedError' && state.shareCache) toast('Sauvegarde prête. Touchez encore « Partager » pour l’envoyer.');
+      else toast('Le partage n’a pas fonctionné. Utilisez « Sauvegarder avec les photos ».');
+    } finally {
+      lock(false);
     }
   }
   function cleanStr(v) { return typeof v === 'string' ? v.trim() : ''; }
@@ -1807,7 +1970,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         var rid = /^[A-Za-z0-9_-]{1,60}$/.test(String(r.id || '')) ? String(r.id) : newId();
         /* Fusion : un champ vide dans le fichier ne remplace jamais ce que le carnet contient déjà. */
         var ex = await state.db.get(rid);
-        var fileUrl = typeof r.photoUrl === 'string' && /^https:\/\/(assets\.tcgdex\.net|product-images\.s3\.cardmarket\.com)\//.test(r.photoUrl) ? r.photoUrl : null;
+        var fileUrl = typeof r.photoUrl === 'string' && /^https:\/\/(assets\.tcgdex\.net|product-images\.s3\.cardmarket\.com|media-service\.zebradex\.fr)\//.test(r.photoUrl) ? r.photoUrl : null;
         var keepBlob = blob || (ex && ex.photoBlob) || null;
         var fprix = typeof r.prix === 'number' && isFinite(r.prix) && r.prix >= 0 ? r.prix : null;
         var prix = fprix != null ? fprix : (ex && ex.prix != null ? ex.prix : null);
@@ -1815,7 +1978,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         var fcats = cleanCats(r.categories);
         var fdate = Number(r.prixDate) > 0 ? Number(r.prixDate) : null;
         var pdate = prix == null ? null : (fdate || (ex && ex.prix === prix ? (ex.prixDate || null) : null));
-        var fachats = Array.isArray(r.achats) ? r.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix) && a.prix >= 0; }).slice(0, 200).map(function (a) { return { prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim().slice(0, 40) }; }) : [];
+        var fachats = Array.isArray(r.achats) ? r.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix) && a.prix >= 0; }).slice(0, 200).map(function (a) { return { prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim().slice(0, 40), prixRef: typeof a.prixRef === 'number' && isFinite(a.prixRef) && a.prixRef >= 0 ? a.prixRef : null, vente: venteClean(a.vente) }; }) : [];
         var fsrc = r.prixSource === 'zebradex' ? 'zebradex' : null;
         var fz = splitZebra(cleanStr(r.lieu));
         var fieldZeb = typeof r.zebradex === 'string' && ZEBRA_RE.test(r.zebradex) ? r.zebradex.match(ZEBRA_RE)[0] : '';
@@ -2278,6 +2441,263 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     }
   }
 
+  /* ---------- Prix automatiques (prix.json renouvelé par GitHub) ---------- */
+  function zebraId(u) { var m = String(u || '').match(/\/(\d+)\/?(?:[?#].*)?$/); return m ? m[1] : ''; }
+  async function fetchPrix() {
+    var r = await fetch('prix.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('http');
+    var j = await r.json();
+    if (!j || j.app !== 'carnet-prix' || !Array.isArray(j.prix)) throw new Error('format');
+    return j;
+  }
+  function prixAppliques() { try { return Number(localStorage.getItem('carnet-prix-appliques')) || 0; } catch (e) { return 0; } }
+  async function applyPrix(j, replaceOwn) {
+    var map = {};
+    j.prix.forEach(function (e) { if (e && e.id && typeof e.prix === 'number' && isFinite(e.prix) && e.prix >= 0 && e.prix < 100000) map[String(e.id)] = e; });
+    var date = Number(j.generatedAt) > 0 ? Number(j.generatedAt) : Date.now();
+    var st = { upd: 0, down: 0, up: 0, same: 0, own: 0, nolink: 0, missing: 0 };
+    for (var i = 0; i < state.cards.length; i++) {
+      var c = state.cards[i], zl = zebraLink(c);
+      if (!zl) { st.nolink++; continue; }
+      var e = map[zebraId(zl)];
+      if (!e) { st.missing++; continue; }
+      var mine = c.prix != null && c.prixSource !== 'zebradex';
+      if (mine && !replaceOwn) { st.own++; continue; }
+      var fresh = await state.db.get(c.id);
+      if (!fresh) continue;
+      if (fresh.prix === e.prix) { fresh.prixDate = date; fresh.prixSource = 'zebradex'; await state.db.put(fresh); st.same++; continue; }
+      if (fresh.prix != null) {
+        fresh.histo = mergeHisto(histoOf(fresh), [{ prix: fresh.prix, date: priceDate(fresh) || fresh.updatedAt || null, source: fresh.prixSource || null }]);
+        if (e.prix < fresh.prix) st.down++; else st.up++;
+      }
+      fresh.prix = e.prix; fresh.prixDate = date; fresh.prixSource = 'zebradex'; fresh.updatedAt = Date.now();
+      await state.db.put(fresh);
+      st.upd++;
+    }
+    try { localStorage.setItem('carnet-prix-appliques', String(date)); } catch (e2) { /* facultatif */ }
+    await refresh();
+    return st;
+  }
+  function prixSummary(st, j) {
+    var d = new Date(Number(j.generatedAt) || Date.now()).toLocaleDateString('fr-FR');
+    var parts = [st.upd + ' ' + plural(st.upd, 'prix modifié', 'prix modifiés') + (st.upd ? ' (' + st.down + ' en baisse, ' + st.up + ' en hausse)' : ''), st.same + ' inchangés'];
+    if (st.own) parts.push(st.own + ' ' + plural(st.own, 'prix à vous laissé', 'prix à vous laissés'));
+    if (st.missing) parts.push(st.missing + ' sans résultat dans le fichier');
+    if (st.nolink) parts.push(st.nolink + ' sans lien Zebradex');
+    return 'Fichier du ' + d + ' : ' + parts.join(' · ') + '.';
+  }
+  async function runPrix(fromBanner) {
+    var msg = $('px-msg'), go = $('px-go');
+    msg.textContent = ''; go.disabled = true;
+    try {
+      if (!state.db) throw new Error('db');
+      var j = await fetchPrix();
+      var st = await applyPrix(j, $('px-own').checked);
+      msg.textContent = prixSummary(st, j);
+      toast(st.upd + ' ' + plural(st.upd, 'prix mis à jour.', 'prix mis à jour.'));
+      renderPrixBanner(null);
+    } catch (e) {
+      msg.textContent = e && e.message === 'http' ? 'Aucun fichier prix.json trouvé. Lancez d’abord le workflow « Mise à jour des prix Zebradex » dans GitHub (onglet Actions).' : 'Impossible de lire les prix pour le moment. Vérifiez la connexion, puis réessayez.';
+    } finally {
+      go.disabled = false;
+      if (fromBanner) $('px-msg').scrollIntoView({ block: 'nearest' });
+    }
+  }
+  function renderPrixBanner(j) {
+    var el = $('px-banner');
+    if (!j) { el.hidden = true; el.replaceChildren(); return; }
+    var date = Number(j.generatedAt) || 0, hidden = 0;
+    try { hidden = Number(localStorage.getItem('carnet-prix-masque')) || 0; } catch (e) { /* facultatif */ }
+    if (!date || date <= prixAppliques() || date <= hidden) { el.hidden = true; el.replaceChildren(); return; }
+    el.hidden = false;
+    el.replaceChildren(
+      h('p', { text: 'De nouveaux prix Zebradex sont disponibles (fichier du ' + new Date(date).toLocaleDateString('fr-FR') + ').' }),
+      h('div', { class: 'foot-row' },
+        h('button', { type: 'button', id: 'px-banner-go', class: 'btn btn-primary', text: 'Mettre à jour les prix', onclick: function () { runPrix(true); } }),
+        h('button', { type: 'button', class: 'btn btn-ghost', text: 'Plus tard', onclick: function () { try { localStorage.setItem('carnet-prix-masque', String(date)); } catch (e) { /* facultatif */ } renderPrixBanner(null); } })));
+  }
+  async function checkPrixBanner() {
+    if (!state.cards.some(function (c) { return zebraLink(c); })) return;
+    try { renderPrixBanner(await fetchPrix()); } catch (e) { /* pas de fichier : rien à signaler */ }
+  }
+  $('px-go').addEventListener('click', function () { runPrix(false); });
+  $('px-links').addEventListener('click', async function () {
+    var seen = {}, links = [];
+    state.cards.forEach(function (c) { var u = zebraLink(c), id = zebraId(u); if (u && id && !seen[id]) { seen[id] = 1; links.push(u); } });
+    var msg = $('px-msg');
+    if (!links.length) { msg.textContent = 'Aucune carte n’a de lien Zebradex pour le moment.'; return; }
+    var text = links.join('\n') + '\n';
+    try { await navigator.clipboard.writeText(text); msg.textContent = links.length + ' liens copiés. Collez-les dans le fichier liens.txt de votre dépôt GitHub.'; }
+    catch (e) { downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'liens.txt'); msg.textContent = links.length + ' liens enregistrés dans liens.txt (téléchargements). Déposez ce fichier dans votre dépôt GitHub.'; }
+  });
+
+  /* ---------- Doublons ---------- */
+  function squash(v) { return norm(v).replace(/[^a-z0-9]/g, ''); }
+  function setKey(c) { var m = String(c.serie || '').match(/\(([^()]+)\)\s*$/); return squash(m ? m[1] : c.serie); }
+  function numKey(c) { return String(c.numero || '').split('/')[0].trim().toLowerCase().replace(/^0+(?=\d)/, ''); }
+  function findDuplicates() {
+    var exact = {}, byId = {};
+    state.cards.forEach(function (c) {
+      var k = squash(c.nom) + '|' + numKey(c) + '|' + setKey(c);
+      (exact[k] = exact[k] || []).push(c);
+    });
+    var groups = [];
+    Object.keys(exact).forEach(function (k) { if (exact[k].length > 1) { groups.push({ cards: exact[k], sure: true, key: k }); exact[k].forEach(function (c) { byId[c.id] = k; }); } });
+    /* fiches proches : même nom, numéro ou extension manquant d'un côté */
+    var parent = {};
+    function find(x) { while (parent[x] && parent[x] !== x) x = parent[x]; return x; }
+    var byName = {};
+    state.cards.forEach(function (c) { (byName[squash(c.nom)] = byName[squash(c.nom)] || []).push(c); });
+    Object.keys(byName).forEach(function (nm) {
+      var l = byName[nm];
+      if (l.length < 2 || l.length > 40) return;
+      for (var i = 0; i < l.length; i++) for (var j = i + 1; j < l.length; j++) {
+        var a = l[i], b = l[j];
+        if (byId[a.id] && byId[a.id] === byId[b.id]) continue;
+        var near = (numKey(a) === numKey(b) && numKey(a) && (!setKey(a) || !setKey(b))) || (setKey(a) === setKey(b) && setKey(a) && (!numKey(a) || !numKey(b)));
+        if (near) { parent[a.id] = parent[a.id] || a.id; parent[b.id] = parent[b.id] || b.id; parent[find(a.id)] = find(b.id); }
+      }
+    });
+    var loose = {};
+    state.cards.forEach(function (c) { if (parent[c.id]) { var r = find(c.id); (loose[r] = loose[r] || []).push(c); } });
+    Object.keys(loose).forEach(function (r) { if (loose[r].length > 1) groups.push({ cards: loose[r], sure: false, key: 'l' + r }); });
+    return groups;
+  }
+  function cardScore(c) {
+    return (c.photoBlob || c.photoUrl ? 3 : 0) + achatsOf(c).length * 2 + (c.statut === 'acquise' ? 2 : 0) + (c.prix != null ? 1 : 0) + (c.notes ? 1 : 0) + (zebraLink(c) ? 1 : 0) + (c.categories || []).length * 0.1;
+  }
+  async function mergeGroup(group) {
+    if (!state.db || state.busy) return;
+    state.busy = true;
+    try {
+      var cards = [];
+      for (var i = 0; i < group.cards.length; i++) { var f = await state.db.get(group.cards[i].id); if (f) cards.push(f); }
+      if (cards.length < 2) throw new Error('missing');
+      cards.sort(function (a, b) { return cardScore(b) - cardScore(a); });
+      var keep = cards[0], others = cards.slice(1);
+      var withPrice = cards.filter(function (c) { return c.prix != null; }).sort(function (a, b) { return (priceDate(b) || 0) - (priceDate(a) || 0); });
+      var pc = withPrice[0] || keep;
+      var histo = [];
+      cards.forEach(function (c) { histo = mergeHisto(histo, histoOf(c)); });
+      withPrice.slice(1).forEach(function (c) { if (c.prix !== pc.prix) histo = mergeHisto(histo, [{ prix: c.prix, date: priceDate(c) || c.updatedAt || null, source: c.prixSource || null }]); });
+      var cats = [];
+      cards.forEach(function (c) { (c.categories || []).forEach(function (x) { if (!cats.some(function (y) { return sameCat(x, y); })) cats.push(x); }); });
+      var achats = [], seen = {};
+      cards.forEach(function (c) { achatsOf(c).forEach(function (a) { var k = a.prix + '|' + (a.date || 0) + '|' + etatOf(a); if (!seen[k]) { seen[k] = 1; achats.push(a); } }); });
+      function first(field) { for (var q = 0; q < cards.length; q++) if (cards[q][field]) return cards[q][field]; return ''; }
+      var notes = []; cards.forEach(function (c) { if (c.notes && notes.indexOf(c.notes) === -1) notes.push(c.notes); });
+      var merged = Object.assign({}, keep, {
+        serie: first('serie'), numero: first('numero'), lieu: first('lieu'), zebradex: first('zebradex'), ebay: first('ebay'), cardmarket: first('cardmarket'),
+        notes: notes.join('\n'), categories: cats, achats: achats, histo: histo,
+        prix: pc.prix != null ? pc.prix : null, prixMax: pc.prixMax != null ? pc.prixMax : (first('prixMax') || null), prixDate: pc.prixDate != null ? pc.prixDate : null, prixSource: pc.prixSource || null,
+        priorite: cards.some(function (c) { return c.priorite; }),
+        statut: cards.some(function (c) { return c.statut === 'acquise'; }) ? 'acquise' : keep.statut,
+        photoBlob: keep.photoBlob || (others.filter(function (c) { return c.photoBlob; })[0] || {}).photoBlob || null,
+        photoUrl: keep.photoBlob ? null : (keep.photoUrl || (others.filter(function (c) { return c.photoUrl; })[0] || {}).photoUrl || null),
+        createdAt: Math.min.apply(null, cards.map(function (c) { return c.createdAt || Date.now(); })), updatedAt: Date.now()
+      });
+      if (merged.photoBlob) merged.photoUrl = null;
+      await state.db.put(merged);
+      for (var j = 0; j < others.length; j++) await state.db.remove(others[j].id);
+      state.dupConfirm = null;
+      await refresh();
+      toast('Fiches fusionnées : « ' + merged.nom + ' ».');
+    } catch (e) {
+      toast('Impossible de fusionner pour le moment. Réessayez.');
+    } finally {
+      state.busy = false;
+      renderDuplicates();
+    }
+  }
+  function renderDuplicates() {
+    var box = $('dup-foot');
+    var groups = state.loaded ? findDuplicates() : [];
+    box.hidden = !groups.length;
+    if (!groups.length) { $('dup-body').replaceChildren(); return; }
+    var kids = [h('p', { class: 'hint', id: 'dup-intro', text: groups.length + ' ' + plural(groups.length, 'groupe de fiches', 'groupes de fiches') + ' à contrôler. « Fusionner » garde la fiche la plus complète et y ajoute les photos, achats, catégories et notes de l’autre.' })];
+    groups.forEach(function (g) {
+      var best = g.cards.slice().sort(function (a, b) { return cardScore(b) - cardScore(a); })[0];
+      var rows = g.cards.map(function (c) {
+        var btn = h('button', { type: 'button', class: 'bp-row', 'data-card': c.id },
+          h('span', { class: 'n', text: c.nom + (c.numero ? ' · ' + c.numero : '') + (c.id === best.id && g.sure ? ' (gardée)' : '') }),
+          h('span', { class: 'p', text: c.prix != null ? eur.format(c.prix) : '—' }),
+          h('span', { class: 's', text: [c.serie || 'Sans extension', (c.photoBlob || c.photoUrl) ? 'photo' : 'sans photo', achatsOf(c).length ? achatsOf(c).length + ' achat(s)' : null, c.statut === 'acquise' ? 'acquise' : null].filter(Boolean).join(' · ') }),
+          h('span'));
+        btn.addEventListener('click', function () { openSheet(c.id); });
+        return h('li', null, btn);
+      });
+      var armed = state.dupConfirm === g.key;
+      kids.push(h('div', { class: 'dup-group' },
+        h('p', { class: 'bp-note', text: g.sure ? 'Doublon probable : même nom, numéro et extension.' : 'À vérifier : même nom, mais numéro ou extension manquant sur l’une des fiches. Ouvrez-les pour comparer.' }),
+        h.apply(null, ['ul', { class: 'bp-list' }].concat(rows)),
+        g.sure ? h('div', { class: 'foot-row' }, h('button', { type: 'button', class: 'btn ' + (armed ? 'btn-danger-solid' : 'btn-ghost'), 'data-dup': g.key, disabled: state.busy, text: armed ? 'Confirmer la fusion ?' : 'Fusionner ces ' + g.cards.length + ' fiches', onclick: function () {
+          if (!armed) { state.dupConfirm = g.key; renderDuplicates(); return; }
+          mergeGroup(g);
+        } }), armed ? h('button', { type: 'button', class: 'btn btn-ghost', text: 'Annuler', onclick: function () { state.dupConfirm = null; renderDuplicates(); } }) : null) : null));
+    });
+    $('dup-body').replaceChildren.apply($('dup-body'), kids);
+  }
+
+  /* ---------- Impression ---------- */
+  function buildPrint() {
+    var scope = $('pr-scope').value, key = $('pr-sort').value, withPhoto = $('pr-photo').checked;
+    var list = scope === 'shown' ? visibleCards() : state.cards.filter(function (c) {
+      if (scope === 'all') return true;
+      if (scope === 'prio') return c.statut !== 'acquise' && c.priorite;
+      return c.statut !== 'acquise';
+    });
+    list = list.slice().sort(sortFn(key));
+    var title = { todo: 'Cartes à acheter', prio: 'Cartes prioritaires', shown: 'Ma sélection de cartes', all: 'Toutes mes cartes' }[scope];
+    var anyOwned = list.some(function (c) { return ownedOf(c).length; });
+    var anyOld = false;
+    var total = 0, noPrice = 0;
+    var cols = (withPhoto ? 1 : 0) + 4 + (anyOwned ? 1 : 0);
+    var head = h('tr', null, h('th', { text: '' }), withPhoto ? h('th', { text: '' }) : null, h('th', { text: 'Carte' }), h('th', { text: 'Prix', class: 'pr-price' }), anyOwned ? h('th', { text: 'Déjà' }) : null, h('th', { text: 'Mon max', class: 'pr-blank' }));
+    var body = h('tbody');
+    var lastGroup = null;
+    list.forEach(function (c) {
+      if (key === 'serie' && (c.serie || 'Sans extension') !== lastGroup) {
+        lastGroup = c.serie || 'Sans extension';
+        body.append(h('tr', { class: 'pr-grp' }, h('th', { colspan: String(cols), text: lastGroup })));
+      }
+      if (c.prix != null) total += c.prix; else noPrice++;
+      var old = isOldPrice(c); if (old) anyOld = true;
+      var sub = [key === 'serie' ? null : c.serie, c.numero ? 'n° ' + c.numero : null, (c.categories || []).join(', ')].filter(Boolean).join(' · ');
+      var src = withPhoto ? photoSrc(c) : null;
+      var owned = ownedOf(c);
+      body.append(h('tr', null,
+        h('td', null, h('span', { class: 'pr-box' })),
+        withPhoto ? h('td', null, src ? h('img', { class: 'pr-img', src: src, alt: '' }) : null) : null,
+        h('td', null, h('div', { class: 'pr-name', text: (c.priorite ? '★ ' : '') + c.nom }), sub ? h('div', { class: 'pr-sub', text: sub }) : null),
+        h('td', { class: 'pr-price', text: c.prix != null ? eur.format(c.prix) + (old ? ' *' : '') : '—' }),
+        anyOwned ? h('td', { text: owned.length ? '×' + owned.length : '' }) : null,
+        h('td', { class: 'pr-blank', text: c.prixMax != null ? eur.format(c.prixMax) : '' })));
+    });
+    var n = list.length;
+    $('print-root').replaceChildren.apply($('print-root'), [
+      h('h1', { text: title }),
+      h('p', { class: 'pr-meta', text: n + ' ' + plural(n, 'carte', 'cartes') + ' · total au prix conseillé : ' + eur.format(r2(total)) + (noPrice ? ' (+ ' + noPrice + ' sans prix)' : '') + ' · imprimé le ' + new Date().toLocaleDateString('fr-FR') }),
+      h('table', { class: 'pr-table' }, h('thead', null, head), body),
+      anyOld ? h('p', { class: 'pr-foot', text: '* prix relevé il y a plus de 30 jours, à revérifier.' }) : null].filter(Boolean));
+    return n;
+  }
+  function renderPrintHint() {
+    var n = state.cards.filter(function (c) { return c.statut !== 'acquise' && c.priorite && (c.prix == null || isOldPrice(c)); }).length;
+    $('pr-msg').textContent = n ? n + ' ' + plural(n, 'carte prioritaire a', 'cartes prioritaires ont') + ' un prix ancien ou absent : vérifiez-' + plural(n, 'la', 'les') + ' avant d’imprimer (onglet Bilan, « Prix à revérifier »).' : '';
+  }
+  async function printList() {
+    var msg = $('pr-msg');
+    msg.textContent = '';
+    if (!state.cards.length) { msg.textContent = 'Aucune carte enregistrée pour le moment.'; return; }
+    var n = buildPrint();
+    if (!n) { msg.textContent = 'Aucune carte ne correspond à ce choix.'; $('print-root').replaceChildren(); return; }
+    await Promise.all(Array.prototype.map.call($('print-root').querySelectorAll('img'), function (im) { return im.decode ? im.decode().catch(function () { /* photo illisible : ignorée */ }) : null; }));
+    try { window.print(); }
+    catch (e) { msg.textContent = 'L’impression n’est pas disponible ici. Ouvrez l’appli dans Chrome.'; }
+  }
+  window.addEventListener('afterprint', function () { $('print-root').replaceChildren(); });
+  $('pr-go').addEventListener('click', printList);
+
   /* ---------- Page Bilan ---------- */
   var MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -2289,7 +2709,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   function allAchats() {
     var out = [];
     state.cards.forEach(function (c) {
-      achatsOf(c).forEach(function (a) { out.push({ c: c, prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim() }); });
+      achatsOf(c).forEach(function (a) { out.push({ c: c, vente: venteOf(a), ref: typeof a.prixRef === 'number' ? a.prixRef : c.prix, refAlors: typeof a.prixRef === 'number', prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim() }); });
     });
     return out;
   }
@@ -2325,20 +2745,20 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
   function bpRows(list, mode) {
     return h.apply(null, ['ul', { class: 'bp-list' }].concat(list.map(function (x) {
-      var diff = x.c.prix != null ? r2(x.c.prix - x.prix) : null;
+      var diff = x.ref != null ? r2(x.ref - x.prix) : null;
       var btn = h('button', { type: 'button', class: 'bp-row', 'data-card': x.c.id },
         h('span', { class: 'n', text: x.c.nom + (x.c.numero ? ' · ' + x.c.numero : '') }),
         h('span', { class: 'p', text: eur.format(x.prix) }),
         h('span', { class: 's', text: [x.date ? new Date(x.date).toLocaleDateString('fr-FR') : 'date inconnue', x.etat, x.lieu].filter(Boolean).join(' · ') }),
-        diff != null && Math.abs(diff) >= 0.005 ? h('span', { class: 'd ' + (diff > 0 ? 'ok' : 'ko'), text: diff > 0 ? eur.format(diff) + ' sous le prix conseillé' : eur.format(-diff) + ' au-dessus' }) : h('span'));
+        diff != null && Math.abs(diff) >= 0.005 ? h('span', { class: 'd ' + (diff > 0 ? 'ok' : 'ko'), text: diff > 0 ? eur.format(diff) + ' sous le prix conseillé' + (x.refAlors ? ' du jour' : '') : eur.format(-diff) + ' au-dessus' }) : h('span'));
       btn.addEventListener('click', function () { openSheet(x.c.id); });
       return h('li', null, btn);
     })));
   }
   function exportBilanCsv(list) {
-    var rows = [['Date', 'Carte', 'Extension', 'Numéro', 'Prix payé (€)', 'État', 'Acheté où', 'Prix conseillé actuel (€)']];
+    var rows = [['Date', 'Carte', 'Extension', 'Numéro', 'Prix payé (€)', 'État', 'Acheté où', 'Prix conseillé actuel (€)', 'Prix conseillé le jour de l’achat (€)', 'Vendu (€)', 'Date de vente', 'Frais de vente (€)']];
     list.forEach(function (x) {
-      rows.push([x.date ? new Date(x.date).toLocaleDateString('fr-FR') : '', x.c.nom, x.c.serie, x.c.numero, String(x.prix).replace('.', ','), x.etat, x.lieu, x.c.prix != null ? String(x.c.prix).replace('.', ',') : '']);
+      rows.push([x.date ? new Date(x.date).toLocaleDateString('fr-FR') : '', x.c.nom, x.c.serie, x.c.numero, String(x.prix).replace('.', ','), x.etat, x.lieu, x.c.prix != null ? String(x.c.prix).replace('.', ',') : '', x.refAlors ? String(x.ref).replace('.', ',') : '', x.vente ? String(x.vente.prix).replace('.', ',') : '', x.vente && x.vente.date ? new Date(x.vente.date).toLocaleDateString('fr-FR') : '', x.vente && x.vente.frais ? String(x.vente.frais).replace('.', ',') : '']);
     });
     var data = '﻿' + rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
     downloadBlob(new Blob([data], { type: 'text/csv;charset=utf-8' }), 'carnet-achats.csv');
@@ -2371,6 +2791,57 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       bp.mode === 'mois' || bp.mode === 'annee' ? h('button', { type: 'button', id: 'bp-next', class: 'btn btn-ghost', 'aria-label': 'Période suivante', text: '›', disabled: !canNext, onclick: function () {
         bpSet(function () { if (bp.mode === 'mois') { bp.m++; if (bp.m > 11) { bp.m = 0; bp.y++; } } else bp.y++; }, 'bp-next');
       } }) : null));
+
+    /* reventes de la période (par date de vente) */
+    var sales = all.filter(function (x) { return x.vente && (bp.mode === 'tout' || (x.vente.date != null && x.vente.date >= rg[0] && x.vente.date < rg[1])); }).sort(function (a, b) { return (b.vente.date || 0) - (a.vente.date || 0); });
+    var anySale = all.some(function (x) { return x.vente; });
+    var salesSec = null;
+    if (anySale) {
+      var cash = r2(sales.reduce(function (t, x) { return t + x.vente.prix; }, 0));
+      var fees = r2(sales.reduce(function (t, x) { return t + x.vente.frais; }, 0));
+      var cost = sales.reduce(function (t, x) { return t + x.prix; }, 0);
+      var net = r2(cash - fees - cost);
+      salesSec = bpSection('Reventes · ' + label.toLowerCase(), 'Gain net = prix de vente − frais de vente − prix d’achat de l’exemplaire.',
+        bpGrid([
+          bpItem('Vendus', String(sales.length), sales.length ? eur.format(cash) + ' encaissés' : 'aucune vente'),
+          bpItem('Gain net', (net > 0 ? '+' : '') + eur.format(net), cost > 0 ? (net >= 0 ? '+' : '') + Math.round(net / cost * 100) + ' % sur ' + eur.format(r2(cost)) + ' investis' : ' '),
+          bpItem('Frais de vente', eur.format(fees), ' ')]),
+        sales.length ? h.apply(null, ['ul', { class: 'bp-list', id: 'bp-sales' }].concat(sales.slice(0, 20).map(function (x) {
+          var g = r2(x.vente.prix - x.vente.frais - x.prix);
+          var btn = h('button', { type: 'button', class: 'bp-row', 'data-card': x.c.id },
+            h('span', { class: 'n', text: x.c.nom + (x.c.numero ? ' · ' + x.c.numero : '') }),
+            h('span', { class: 'p', text: eur.format(x.vente.prix) }),
+            h('span', { class: 's', text: [x.vente.date ? new Date(x.vente.date).toLocaleDateString('fr-FR') : 'date inconnue', 'acheté ' + eur.format(x.prix)].join(' · ') }),
+            h('span', { class: 'd ' + (g >= 0 ? 'ok' : 'ko'), text: (g >= 0 ? '+' : '−') + eur.format(Math.abs(g)) }));
+          btn.addEventListener('click', function () { openSheet(x.c.id); });
+          return h('li', null, btn);
+        }))) : h('p', { class: 'bp-empty', text: 'Aucune vente sur cette période.' }));
+    }
+
+    /* prix à revérifier : cartes prioritaires à acheter, prix ancien ou absent */
+    var stale = state.cards.filter(function (c) { return c.statut !== 'acquise' && c.priorite && (c.prix == null || isOldPrice(c)); })
+      .sort(function (a, b) { return (priceAgeDays(b) == null ? 99999 : priceAgeDays(b)) - (priceAgeDays(a) == null ? 99999 : priceAgeDays(a)); });
+    var staleOther = state.cards.filter(function (c) { return c.statut !== 'acquise' && !c.priorite && isOldPrice(c); }).length;
+    if (stale.length || staleOther) {
+      kids.push(bpSection('Prix à revérifier', stale.length ? 'Cartes prioritaires dont le prix a plus de 30 jours ou manque. À contrôler avant un live ou avant d’imprimer.' : null,
+        stale.length ? h.apply(null, ['ul', { class: 'bp-list', id: 'bp-stale' }].concat(stale.slice(0, 8).map(function (c) {
+          var age = priceAgeDays(c);
+          var btn = h('button', { type: 'button', class: 'bp-row', 'data-card': c.id },
+            h('span', { class: 'n', text: '★ ' + c.nom + (c.numero ? ' · ' + c.numero : '') }),
+            h('span', { class: 'p', text: c.prix != null ? eur.format(c.prix) : '—' }),
+            h('span', { class: 's', text: c.prix == null ? 'Sans prix' : age == null ? 'Date du prix inconnue' : 'Prix relevé il y a ' + age + ' jours' }),
+            h('span'));
+          btn.addEventListener('click', function () { openSheet(c.id); });
+          return h('li', null, btn);
+        }))) : null,
+        stale.length > 8 ? h('p', { class: 'bp-note', text: '… et ' + (stale.length - 8) + ' autres.' }) : null,
+        staleOther ? h('p', { class: 'bp-note', id: 'bp-stale-other', text: staleOther + ' ' + plural(staleOther, 'autre carte à acheter a', 'autres cartes à acheter ont') + ' un prix de plus de 30 jours.' }) : null,
+        h('div', { class: 'foot-row' }, h('button', { type: 'button', id: 'bp-stale-go', class: 'btn btn-ghost', text: 'Voir dans la liste', onclick: function () {
+          state.flags.clear(); state.flags.add('old'); if (stale.length) state.flags.add('prio');
+          document.querySelectorAll('#flag-chips .chip-btn').forEach(function (b) { b.setAttribute('aria-pressed', state.flags.has(b.getAttribute('data-flag')) ? 'true' : 'false'); });
+          setFilter('all'); renderResults(); go('rechercher');
+        } }))));
+    }
 
     /* chiffres clés */
     var total = r2(per.reduce(function (t, x) { return t + x.prix; }, 0));
@@ -2447,12 +2918,12 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
 
     if (per.length) {
       /* bonnes affaires / au-dessus */
-      var withPrice = per.filter(function (x) { return x.c.prix != null; });
-      var under = withPrice.filter(function (x) { return x.c.prix - x.prix >= 0.005; }).sort(function (a, b) { return (b.c.prix - b.prix) - (a.c.prix - a.prix); });
-      var overL = withPrice.filter(function (x) { return x.prix - x.c.prix >= 0.005; }).sort(function (a, b) { return (b.prix - b.c.prix) - (a.prix - a.c.prix); });
-      var saved = r2(under.reduce(function (t, x) { return t + x.c.prix - x.prix; }, 0));
-      var excess = r2(overL.reduce(function (t, x) { return t + x.prix - x.c.prix; }, 0));
-      kids.push(bpSection('Bonnes affaires', 'Comparées au prix conseillé actuel de chaque carte.', bpGrid([
+      var withPrice = per.filter(function (x) { return x.ref != null; });
+      var under = withPrice.filter(function (x) { return x.ref - x.prix >= 0.005; }).sort(function (a, b) { return (b.ref - b.prix) - (a.ref - a.prix); });
+      var overL = withPrice.filter(function (x) { return x.prix - x.ref >= 0.005; }).sort(function (a, b) { return (b.prix - b.ref) - (a.prix - a.ref); });
+      var saved = r2(under.reduce(function (t, x) { return t + x.ref - x.prix; }, 0));
+      var excess = r2(overL.reduce(function (t, x) { return t + x.prix - x.ref; }, 0));
+      kids.push(bpSection('Bonnes affaires', 'Comparées au prix conseillé le jour de l’achat (au prix actuel pour les achats plus anciens, saisis avant cette fonction).', bpGrid([
         bpItem('Sous le prix conseillé', String(under.length), eur.format(saved) + ' économisés'),
         bpItem('Au-dessus du prix conseillé', String(overL.length), eur.format(excess) + ' payés en trop')
       ]), under.length ? bpRows(under.slice(0, 5)) : null));
@@ -2483,6 +2954,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         bpBars(lieux2.map(function (g) { return { label: g.label, value: g.value, sub: g.n + ' ' + plural(g.n, 'achat', 'achats') }; }), function (v) { return eur.format(v); })));
     }
 
+    if (salesSec) kids.push(salesSec);
+
     /* reste à acheter */
     var todo = state.cards.filter(function (c) { return c.statut !== 'acquise'; });
     var reste = r2(todo.reduce(function (t, c) { return t + (c.prix || 0); }, 0));
@@ -2498,12 +2971,12 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     ])));
 
     /* valeur de la collection */
-    var acq = state.cards.filter(function (c) { return c.statut === 'acquise'; });
+    var acq = state.cards.filter(function (c) { return c.statut === 'acquise' && (!achatsOf(c).length || ownedOf(c).length); });
     var value = 0, vCmp = 0, pCmp = 0, paidAll = 0, noAchat = 0;
     acq.forEach(function (c) {
-      var l = achatsOf(c), q = Math.max(1, l.length), paid = l.reduce(function (t, a) { return t + a.prix; }, 0);
+      var l = ownedOf(c), q = achatsOf(c).length ? l.length : 1, paid = l.reduce(function (t, a) { return t + a.prix; }, 0);
       paidAll += paid;
-      if (!l.length) noAchat++;
+      if (!achatsOf(c).length) noAchat++;
       if (c.prix != null) { value += q * c.prix; if (l.length) { vCmp += l.length * c.prix; pCmp += paid; } }
     });
     var gap = r2(vCmp - pCmp);
@@ -2575,7 +3048,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       renderResults();
     });
   });
-  try { var sv = localStorage.getItem('carnet-tri'); if (sv && /^(recent|prix-desc|prix-asc|nom|serie|ancien|prio)$/.test(sv)) state.sort = sv; } catch (e) { /* facultatif */ }
+  try { var sv = localStorage.getItem('carnet-tri'); if (sv && /^(recent|prix-desc|prix-asc|nom|serie|ancien|baisse|prio)$/.test(sv)) state.sort = sv; } catch (e) { /* facultatif */ }
   $('sort').value = state.sort;
   $('sort').addEventListener('change', function () {
     state.sort = $('sort').value;
@@ -2591,6 +3064,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     });
   });
   $('paste-go').addEventListener('click', checkPasted);
+  if (canShareFiles()) { $('backup-share').hidden = false; $('backup-share').addEventListener('click', shareBackup); }
   $('paste-ok').addEventListener('click', createPasted);
   $('paste-in').addEventListener('input', function () { $('paste-ok').hidden = true; state.pasteRows = []; });
   $('sheet-photo-file').addEventListener('change', async function (e) {
@@ -2626,6 +3100,20 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   $('export').addEventListener('click', exportCsv);
   $('backup').addEventListener('click', backupAll);
   $('restore').addEventListener('click', function () { $('restore-file').click(); });
+  function restoreText(t) { return restoreFrom({ text: function () { return Promise.resolve(t); } }); }
+  $('restore-paste').addEventListener('click', async function () {
+    showErr('restore-err', '');
+    var t = '';
+    try { t = navigator.clipboard && navigator.clipboard.readText ? await navigator.clipboard.readText() : ''; } catch (e) { t = ''; }
+    if (t && /^\s*\{/.test(t)) { $('paste-box').hidden = true; $('paste-text').value = ''; restoreText(t); return; }
+    $('paste-box').hidden = false; $('paste-text').focus();
+    toast(t ? 'Le presse-papiers ne contient pas de sauvegarde. Collez le texte ici.' : 'Collez le texte JSON dans la zone ci-dessous.');
+  });
+  $('paste-restore').addEventListener('click', function () {
+    var t = $('paste-text').value;
+    if (!t.trim()) { showErr('restore-err', 'Collez d’abord le texte JSON dans la zone.'); return; }
+    restoreText(t).then(function () { if (!$('restore-err').textContent) { $('paste-text').value = ''; $('paste-box').hidden = true; } });
+  });
   $('restore-file').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -2678,7 +3166,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     state.loaded = true;
     render();
     handleShared().catch(function () { /* facultatif */ });
-    migrateZebra().catch(function () { /* facultatif */ });
+    migrateZebra().then(checkPrixBanner).catch(function () { /* facultatif */ });
     if (currentView() === 'rechercher' && !/partage=1/.test(location.search)) { try { $('q').focus({ preventScroll: true }); } catch (e) { /* facultatif */ } }
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* facultatif */ }
   }).catch(function () {
