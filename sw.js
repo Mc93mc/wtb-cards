@@ -1,6 +1,6 @@
 /* Fait fonctionner le carnet sans connexion et reçoit les images partagées depuis Android.
    Changez le numéro de version pour forcer une mise à jour. */
-var CACHE = 'carnet-v20';
+var CACHE = 'carnet-v26';
 var SHARE_CACHE = 'carnet-partage';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'];
 
@@ -44,6 +44,7 @@ self.addEventListener('fetch', function (e) {
   }
   if (req.method !== 'GET') return;
   if (url.origin !== location.origin) return;
+  if (/\/prix\.json$/.test(url.pathname)) return; /* toujours le fichier du serveur */
   e.respondWith(
     caches.open(CACHE).then(function (cache) {
       return cache.match(req, { ignoreSearch: true }).then(function (hit) {
