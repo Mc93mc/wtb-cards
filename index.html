@@ -159,7 +159,21 @@ textarea.input { resize: vertical; min-height: 92px; }
 .tools .foot:first-of-type { margin-top: 0; }
 .liverow { display: flex; margin: 8px 0; }
 .live-btn { flex: 1; min-height: 46px; border: 1px solid var(--accent); border-radius: var(--r-ctl); background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 15px; cursor: pointer; }
-.live-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--danger); color: #fff; }
+.live-bar { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--danger); color: #fff; }
+.live-bar[hidden] { display: none; }
+.lb-row { display: flex; align-items: center; gap: 10px; }
+.live-bar .lb-total, .live-bar .lb-ghost, .live-bar .lb-list button { color: #fff; }
+.live-bar .lb-total { background: rgba(255,255,255,.18); }
+.live-bar .lb-ghost { background: none; border: 1px solid rgba(255,255,255,.6); }
+.live-bar .lb-list button { background: rgba(255,255,255,.12); }
+.lb-total { flex: 1; text-align: left; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: rgba(255,255,255,.18); color: #fff; font-size: 14px; cursor: pointer; }
+.lb-total b { font-size: 22px; font-variant-numeric: tabular-nums; margin: 0 4px; }
+.lb-total small { opacity: .9; }
+.lb-ghost { min-height: 44px; padding: 0 10px; border: 1px solid rgba(255,255,255,.6); border-radius: var(--r-ctl); background: none; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+.lb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lb-list button { width: 100%; display: flex; justify-content: space-between; gap: 8px; min-height: 40px; align-items: center; padding: 0 10px; border: 0; border-radius: var(--r-ctl); background: rgba(255,255,255,.12); color: #fff; font-size: 13px; cursor: pointer; text-align: left; }
+.lb-list .lb-empty { font-size: 13px; opacity: .9; padding: 4px 2px; }
+.bid-buy { width: 100%; margin-top: 10px; }
 .live-bar strong { letter-spacing: .06em; }
 .live-bar span { flex: 1; font-size: 13px; opacity: .95; }
 .live-bar button { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-ctl); background: #fff; color: #111; font-weight: 700; cursor: pointer; }
@@ -461,7 +475,11 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       <input id="q" class="input" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nom, extension ou numéro">
     </div>
     <div class="liverow"><button type="button" id="live-go" class="live-btn">● Mode live (recherche rapide)</button></div>
-    <div id="live-bar" class="live-bar" hidden><strong>● LIVE</strong><span id="live-hint">Tapez un nom ou un numéro. Touchez une carte pour comparer l’enchère.</span><button type="button" id="live-exit">Quitter</button></div>
+    <div id="live-bar" class="live-bar" hidden>
+      <div class="lb-row"><strong>● LIVE</strong><span id="live-hint">Tapez un nom ou un numéro. Touchez une carte pour comparer l’enchère.</span><button type="button" id="live-exit">Quitter</button></div>
+      <div class="lb-row"><button type="button" id="live-total" class="lb-total" aria-expanded="false" aria-controls="live-list">Dépensé : <b id="live-sum">0,00 €</b> <small id="live-n"></small></button><button type="button" id="live-reset" class="lb-ghost">Remettre à zéro</button></div>
+      <ul id="live-list" class="lb-list" hidden></ul>
+    </div>
     <div class="seg" id="status-seg" role="group" aria-label="Filtrer par statut">
       <button type="button" class="chip-btn" data-filter="all" aria-pressed="true">Toutes</button>
       <button type="button" class="chip-btn" data-filter="a-acheter" aria-pressed="false">À acheter</button>
@@ -1287,8 +1305,8 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
   function showEmpty(title, text, btnLabel, btnFn) {
     var box = $('empty');
-    box.replaceChildren(h('h2', { text: title }), text ? h('p', { text: text }) : null,
-      btnLabel ? h('button', { type: 'button', class: 'btn btn-primary', text: btnLabel, onclick: btnFn }) : null);
+    box.replaceChildren.apply(box, [h('h2', { text: title }), text ? h('p', { text: text }) : null,
+      btnLabel ? h('button', { type: 'button', class: 'btn btn-primary', text: btnLabel, onclick: btnFn }) : null].filter(Boolean));
     box.hidden = false;
   }
   function updateFiltersSum() {
@@ -1352,6 +1370,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     renderBilanPage();
     renderDuplicates();
     renderPrintHint();
+    renderLiveBar();
     $('tools-sum').textContent = 'Outils : prix, impression, sauvegarde' + ($('dup-foot').hidden ? '' : ' · doublons à vérifier');
     renderSheet(false);
   }
@@ -1448,6 +1467,12 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     function refreshVerdict() {
       state.bid = bidIn.value;
       try { localStorage.setItem('carnet-frais-eur', feeIn.value); } catch (e) { /* facultatif */ }
+      var buyBtn = document.getElementById('bid-buy') || (bidBox && bidBox.__buy);
+      if (buyBtn) {
+        var bb = parsePrice(bidIn.value), ff = parsePrice(feeIn.value), okb = bidIn.value.trim() && bb.ok && bb.val != null;
+        buyBtn.disabled = !okb;
+        buyBtn.textContent = okb ? '✓ Acheté à ' + eur.format(bb.val) + (ff.ok && ff.val ? ' + ' + eur.format(ff.val) + ' de livraison' : '') : '✓ Acheté (tapez d’abord le prix)';
+      }
       var ref = c.prixMax != null ? c.prixMax : c.prix;
       var refName = c.prixMax != null ? 'votre maximum' : 'le prix conseillé';
       var bid = parsePrice(bidIn.value), fee = parsePrice(feeIn.value);
@@ -1477,6 +1502,23 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         h('div', { class: 'field' }, h('label', { for: 'bid-in', text: 'Enchère en cours (€)' }), bidIn),
         h('div', { class: 'field' }, h('label', { for: 'bid-fee', text: 'Livraison en plus (€)' }), feeIn)),
       verdict, haveEl);
+    if (state.live) {
+      var buy = h('button', { type: 'button', id: 'bid-buy', class: 'btn btn-primary bid-buy', text: '✓ Acheté' });
+      buy.addEventListener('click', function () {
+        var b = parsePrice(bidIn.value), f = parsePrice(feeIn.value);
+        if (!bidIn.value.trim() || !b.ok || b.val == null) return;
+        var fee = f.ok && f.val != null ? f.val : 0, sess = liveSession() || liveStartNew(), lieu = 'Whatnot';
+        try { lieu = localStorage.getItem('carnet-dernier-lieu') || lieu; } catch (e) { /* facultatif */ }
+        state.bid = '';
+        saveAchats(c, function (l) { l.push({ prix: b.val, date: Date.now(), etat: 'NM', lieu: lieu, prixRef: c.prix != null ? c.prix : null, frais: fee, live: sess }); return l; }, null).then(function (ok) {
+          if (!ok) return;
+          toast('Achat ajouté · total du live : ' + eur.format(liveSpent().total));
+          closeSheet(true); $('q').value = ''; renderResults(); renderLiveBar(); $('q').focus();
+        });
+      });
+      bidBox.append(buy);
+      bidBox.__buy = buy;
+    }
     refreshVerdict();
     var details = h('dl', { class: 'details' });
     var zl = zebraLink(c);
@@ -1568,6 +1610,27 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   function achatsOf(c) { return Array.isArray(c.achats) ? c.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix); }) : []; }
   var ETATS = [['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['P', 'Played'], ['PO', 'Poor']];
   function etatOf(a) { return a && ETATS.some(function (e) { return e[0] === a.etat; }) ? a.etat : 'NM'; }
+  /* Live en cours : les achats faits pendant ce live portent son heure de début */
+  function liveSession() { try { var t = Number(localStorage.getItem('carnet-live-debut')) || 0; return t && Date.now() - t < 14 * 3600000 ? t : 0; } catch (e) { return 0; } }
+  function liveStartNew() { var t = Date.now(); try { localStorage.setItem('carnet-live-debut', String(t)); } catch (e) { /* facultatif */ } return t; }
+  function liveSpent() {
+    var st = liveSession(), items = [], total = 0;
+    if (st) state.cards.forEach(function (c) { achatsOf(c).forEach(function (a) { if (a.live === st) { var v = Math.round((a.prix + (a.frais || 0)) * 100) / 100; total += v; items.push({ c: c, a: a, v: v }); } }); });
+    items.sort(function (x, y) { return (y.a.date || 0) - (x.a.date || 0); });
+    return { start: st, total: Math.round(total * 100) / 100, items: items };
+  }
+  function renderLiveBar() {
+    if (!state.live) return;
+    var sp = liveSpent();
+    $('live-sum').textContent = eur.format(sp.total);
+    $('live-n').textContent = sp.items.length + ' ' + plural(sp.items.length, 'achat', 'achats');
+    var ul = $('live-list');
+    ul.replaceChildren.apply(ul, sp.items.length ? sp.items.map(function (x) {
+      var b = h('button', { type: 'button', 'data-id': x.c.id }, h('span', { text: x.c.nom + (x.c.numero ? ' · ' + x.c.numero : '') }), h('span', { text: eur.format(x.v) + (x.a.frais ? ' (dont ' + eur.format(x.a.frais) + ' de livraison)' : '') }));
+      b.addEventListener('click', function () { openSheet(x.c.id); });
+      return h('li', null, b);
+    }) : [h('li', { class: 'lb-empty', text: 'Aucun achat pour ce live.' })]);
+  }
   function venteOf(a) {
     var v = a && a.vente;
     return v && typeof v.prix === 'number' && isFinite(v.prix) && v.prix >= 0 ? { prix: v.prix, date: Number(v.date) > 0 ? Number(v.date) : null, frais: typeof v.frais === 'number' && isFinite(v.frais) && v.frais > 0 ? v.frais : 0 } : null;
@@ -1640,6 +1703,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         ul.append(h('li', { class: v ? 'sold' : null },
           h('span', null, h('strong', { text: eur.format(a.prix) }), a.date ? h('span', { class: 'when', text: ' · ' + new Date(a.date).toLocaleDateString('fr-FR') }) : null,
             h('span', { class: 'etat', text: ' · ' + etatOf(a) }), a.lieu ? h('span', { class: 'when', text: ' · ' + a.lieu }) : null,
+            a.frais ? h('span', { class: 'when', text: ' · + ' + eur.format(a.frais) + ' de livraison' }) : null,
             typeof a.prixRef === 'number' ? h('span', { class: 'when', text: ' · conseillé alors ' + eur.format(a.prixRef) }) : null,
             lvTxt,
             (function () {
@@ -1694,7 +1758,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       var p = parsePrice(pIn.value);
       if (!pIn.value.trim() || !p.ok || p.val == null) { err.hidden = false; err.textContent = 'Saisissez le prix payé en euros, par exemple 12,50.'; pIn.setAttribute('aria-invalid', 'true'); pIn.focus(); return; }
       var when = fromInputDate(dIn.value) || Date.now();
-      saveAchats(c, function (l) { var lv = lIn.value.trim().slice(0, 40); try { localStorage.setItem('carnet-dernier-lieu', lv); } catch (e) { /* facultatif */ } var na = { prix: p.val, date: when, etat: eIn.value, lieu: lv, prixRef: c.prix != null ? c.prix : null }; if (vIn.value !== 'recue') na.livraison = { statut: vIn.value, suivi: sIn.value.trim().slice(0, 80), date: when }; l.push(na); return l; }, 'Achat ajouté.').then(function (ok) {
+      saveAchats(c, function (l) { var lv = lIn.value.trim().slice(0, 40); try { localStorage.setItem('carnet-dernier-lieu', lv); } catch (e) { /* facultatif */ } var na = { prix: p.val, date: when, etat: eIn.value, lieu: lv, prixRef: c.prix != null ? c.prix : null }; var lsess = liveSession(); if (lsess && state.live) na.live = lsess; if (vIn.value !== 'recue') na.livraison = { statut: vIn.value, suivi: sIn.value.trim().slice(0, 80), date: when }; l.push(na); return l; }, 'Achat ajouté.').then(function (ok) {
         if (ok) { var again = document.getElementById('ach-prix'); if (again) again.focus(); }
       });
     }
@@ -2095,7 +2159,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         var fcats = cleanCats(r.categories);
         var fdate = Number(r.prixDate) > 0 ? Number(r.prixDate) : null;
         var pdate = prix == null ? null : (fdate || (ex && ex.prix === prix ? (ex.prixDate || null) : null));
-        var fachats = Array.isArray(r.achats) ? r.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix) && a.prix >= 0; }).slice(0, 200).map(function (a) { return { prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim().slice(0, 40), prixRef: typeof a.prixRef === 'number' && isFinite(a.prixRef) && a.prixRef >= 0 ? a.prixRef : null, vente: venteClean(a.vente), livraison: livrClean(a.livraison) }; }) : [];
+        var fachats = Array.isArray(r.achats) ? r.achats.filter(function (a) { return a && typeof a.prix === 'number' && isFinite(a.prix) && a.prix >= 0; }).slice(0, 200).map(function (a) { return { prix: a.prix, date: Number(a.date) > 0 ? Number(a.date) : null, etat: etatOf(a), lieu: String(a.lieu || '').trim().slice(0, 40), prixRef: typeof a.prixRef === 'number' && isFinite(a.prixRef) && a.prixRef >= 0 ? a.prixRef : null, vente: venteClean(a.vente), livraison: livrClean(a.livraison), frais: typeof a.frais === 'number' && isFinite(a.frais) && a.frais > 0 ? a.frais : 0, live: Number(a.live) > 0 ? Number(a.live) : null }; }) : [];
         var fsrc = r.prixSource === 'zebradex' ? 'zebradex' : null;
         var fz = splitZebra(cleanStr(r.lieu));
         var fieldZeb = typeof r.zebradex === 'string' && ZEBRA_RE.test(r.zebradex) ? r.zebradex.match(ZEBRA_RE)[0] : '';
@@ -3200,10 +3264,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   function applyLive() {
     $('view-search').classList.toggle('live', state.live);
     document.documentElement.classList.toggle('live', state.live);
+    if (state.live && !liveSession()) liveStartNew();
+    renderLiveBar();
     $('live-bar').hidden = !state.live;
   }
   function setLive(on) {
     state.live = !!on;
+    if (on && !liveSession()) liveStartNew();
     try { localStorage.setItem('carnet-live', on ? '1' : '0'); } catch (e) { /* facultatif */ }
     applyLive(); renderResults();
     if (on) { $('q').value = ''; renderResults(); $('q').focus(); window.scrollTo(0, 0); }
@@ -3212,6 +3279,13 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   applyLive();
   $('live-go').addEventListener('click', function () { setLive(true); });
   $('live-exit').addEventListener('click', function () { setLive(false); });
+  $('live-total').addEventListener('click', function () { var l = $('live-list'); l.hidden = !l.hidden; $('live-total').setAttribute('aria-expanded', l.hidden ? 'false' : 'true'); });
+  var resetArmed = false;
+  $('live-reset').addEventListener('click', function () {
+    var b = $('live-reset');
+    if (!resetArmed) { resetArmed = true; b.textContent = 'Confirmer ?'; setTimeout(function () { resetArmed = false; b.textContent = 'Remettre à zéro'; }, 4000); return; }
+    resetArmed = false; b.textContent = 'Remettre à zéro'; liveStartNew(); renderLiveBar(); toast('Compteur du live remis à zéro.');
+  });
   $('q').addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || !state.live) return;
     e.preventDefault();
