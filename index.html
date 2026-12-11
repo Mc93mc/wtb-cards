@@ -446,6 +446,21 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
 .tab svg { width: 22px; height: 22px; }
 .tab[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.tile { position: relative; }
+.t-check { display: none; position: absolute; top: 6px; left: 6px; z-index: 2; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); color: #fff; font-weight: 800; align-items: center; justify-content: center; }
+.editing .t-check { display: flex; }
+.editing .tile.sel { outline: 3px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+.editing .tile.sel .t-check { background: var(--accent); }
+.listbar-r { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.edit-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: var(--r-ctl); background: var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.edit-bar[hidden] { display: none; }
+.edit-bar p { margin: 0; font-weight: 700; }
+.edit-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.edit-row .btn { flex: 1; min-width: 96px; }
+.undo-bar { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 41; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 500; }
+.undo-bar[hidden] { display: none; }
+.undo-bar button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--bg); color: var(--fg); font-weight: 700; cursor: pointer; }
+#view-search.live #edit-go, #view-search.live #edit-bar { display: none !important; }
 .toast {
   position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 40; transform: translateX(-50%);
   max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 500; text-align: center;
@@ -534,11 +549,27 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     </details>
     <div class="listbar">
       <p class="count" id="count" aria-live="polite"></p>
-      <div class="seg" id="view-mode" role="group" aria-label="Affichage de la liste">
-        <button type="button" class="chip-btn" data-view-mode="rows" aria-pressed="true">Liste</button>
-        <button type="button" class="chip-btn" data-view-mode="grid" aria-pressed="false">Grille</button>
+      <div class="listbar-r">
+        <button type="button" class="chip-btn" id="edit-go" aria-pressed="false">Modifier</button>
+        <div class="seg" id="view-mode" role="group" aria-label="Affichage de la liste">
+          <button type="button" class="chip-btn" data-view-mode="rows" aria-pressed="true">Liste</button>
+          <button type="button" class="chip-btn" data-view-mode="grid" aria-pressed="false">Grille</button>
+        </div>
       </div>
     </div>
+    <div id="edit-bar" class="edit-bar" hidden>
+      <p id="edit-n" aria-live="polite">Touchez des cartes pour les sélectionner.</p>
+      <div class="edit-row">
+        <button type="button" class="btn btn-ghost" id="edit-all">Tout sélectionner</button>
+        <button type="button" class="btn btn-ghost" id="edit-nophoto">Sans photo</button>
+        <button type="button" class="btn btn-ghost" id="edit-none">Aucune</button>
+      </div>
+      <div class="edit-row">
+        <button type="button" class="btn btn-danger btn-danger-solid" id="edit-del" disabled>Supprimer</button>
+        <button type="button" class="btn btn-primary" id="edit-exit">Terminer</button>
+      </div>
+    </div>
+    <div id="undo-bar" class="undo-bar" role="status" hidden><span id="undo-msg"></span><button type="button" id="undo-btn">Annuler</button></div>
     <div id="results" class="grid"></div>
     <div id="empty" class="empty" hidden></div>
     <details id="tools" class="tools">
@@ -807,7 +838,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     db: null,
     filter: 'all', openId: null, openerId: null, confirmDelete: false, busy: false, sheetSig: '',
     editingId: null, saving: false, photoBlob: null, photoPreview: null, removePhoto: false, remoteUrl: null, photoSource: null, shared: null,
-    formCats: new Set(), cats: new Set(), catMode: 'or', dupConfirm: null, saleOpen: null, todo: new Set(), flags: new Set(), sort: 'recent', fuzzy: false, pasteRows: [], bid: '', rows: true, live: false
+    formCats: new Set(), cats: new Set(), catMode: 'or', dupConfirm: null, saleOpen: null, todo: new Set(), flags: new Set(), sort: 'recent', fuzzy: false, pasteRows: [], bid: '', rows: true, live: false, edit: false, sel: new Set()
   };
 
   /* ---------- Stockage dans le téléphone (IndexedDB) ---------- */
@@ -1253,7 +1284,15 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     var price = c.prix != null
       ? h('span', { class: 't-price', text: eur.format(c.prix) })
       : h('span', { class: 't-price price-na', text: 'Prix à saisir' });
-    return h('button', { type: 'button', class: 'tile' + (isDeal(c) ? ' deal' : ''), 'data-id': c.id, onclick: function () { openSheet(c.id); } },
+    var tileEl = h('button', { type: 'button', class: 'tile' + (isDeal(c) ? ' deal' : '') + (state.edit && state.sel.has(c.id) ? ' sel' : ''), 'data-id': c.id, 'aria-pressed': state.edit ? (state.sel.has(c.id) ? 'true' : 'false') : null, onclick: function () {
+        if (!state.edit) { openSheet(c.id); return; }
+        if (state.sel.has(c.id)) state.sel.delete(c.id); else state.sel.add(c.id);
+        tileEl.classList.toggle('sel', state.sel.has(c.id));
+        tileEl.setAttribute('aria-pressed', state.sel.has(c.id) ? 'true' : 'false');
+        tileEl.querySelector('.t-check').textContent = state.sel.has(c.id) ? '✓' : '';
+        syncEdit();
+      } },
+      h('span', { class: 't-check', 'aria-hidden': 'true', text: state.edit && state.sel.has(c.id) ? '✓' : '' }),
       photoBox(c, badge),
       h('span', { class: 't-info' }, h('span', { class: 't-name' }, c.priorite ? h('span', { class: 't-star', 'aria-hidden': 'true', text: '★ ' }) : null, c.priorite ? h('span', { class: 'sr', text: 'Prioritaire : ' }) : null, c.nom), sub,
         c.categories && c.categories.length ? tagsEl(c.categories, 3) : null),
@@ -1263,6 +1302,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
         isDeal(c) ? h('span', { class: 't-deal', text: '✓ À saisir' }) : null,
         isOldPrice(c) ? h('span', { class: 't-old', text: 'prix ancien' }) : null,
         (function () { var t = trendOf(c); return t && t.rounded !== 0 ? h('span', { class: 't-trend ' + (t.rounded > 0 ? 'up' : 'down'), text: trendLabel(t) }) : null; })()));
+    return tileEl;
   }
   function renderSummary() {
     var s = $('summary');
@@ -1309,6 +1349,81 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
       btnLabel ? h('button', { type: 'button', class: 'btn btn-primary', text: btnLabel, onclick: btnFn }) : null].filter(Boolean));
     box.hidden = false;
   }
+  /* ---------- Mode Modifier : sélection multiple et suppression ---------- */
+  var undoTimer = null, undoData = null, delArmed = false, delBusy = false;
+  function syncEdit() {
+    var bar = $('edit-bar');
+    $('view-search').classList.toggle('editing', state.edit);
+    $('edit-go').setAttribute('aria-pressed', state.edit ? 'true' : 'false');
+    $('edit-go').textContent = state.edit ? 'Terminer' : 'Modifier';
+    bar.hidden = !state.edit;
+    if (!state.edit) return;
+    var vis = {};
+    visibleCards().forEach(function (c) { vis[c.id] = 1; });
+    Array.from(state.sel).forEach(function (id) { if (!vis[id]) state.sel.delete(id); });
+    var n = state.sel.size;
+    $('edit-n').textContent = n ? n + ' ' + plural(n, 'carte sélectionnée', 'cartes sélectionnées') + ' sur ' + Object.keys(vis).length : 'Touchez des cartes pour les sélectionner (' + Object.keys(vis).length + ' affichées).';
+    var del = $('edit-del');
+    del.disabled = !n || delBusy;
+    if (!delArmed) del.textContent = n ? 'Supprimer (' + n + ')' : 'Supprimer';
+  }
+  function setEdit(on) {
+    state.edit = !!on; state.sel.clear(); delArmed = false;
+    if (on && state.live) setLive(false);
+    renderResults(); syncEdit();
+  }
+  function selectCards(pred) {
+    visibleCards().forEach(function (c) { if (pred(c)) state.sel.add(c.id); });
+    renderResults(); syncEdit();
+  }
+  function showUndo(n, backup) {
+    clearTimeout(undoTimer);
+    undoData = backup;
+    $('undo-msg').textContent = n + ' ' + plural(n, 'carte supprimée', 'cartes supprimées');
+    $('undo-bar').hidden = false;
+    undoTimer = setTimeout(function () { $('undo-bar').hidden = true; undoData = null; }, 10000);
+  }
+  async function deleteSelected() {
+    if (delBusy || !state.db) return;
+    var cards = state.cards.filter(function (c) { return state.sel.has(c.id); });
+    if (!cards.length) return;
+    delBusy = true; $('edit-del').disabled = true;
+    var done = [];
+    try {
+      for (var i = 0; i < cards.length; i++) { await state.db.remove(cards[i].id); done.push(cards[i]); }
+    } catch (e) { toast('Certaines cartes n’ont pas pu être supprimées.'); }
+    delBusy = false; delArmed = false;
+    done.forEach(function (c) { state.sel.delete(c.id); });
+    await refresh();
+    syncEdit();
+    if (done.length) showUndo(done.length, done);
+  }
+  $('edit-go').addEventListener('click', function () { setEdit(!state.edit); });
+  $('edit-exit').addEventListener('click', function () { setEdit(false); });
+  $('edit-all').addEventListener('click', function () { selectCards(function () { return true; }); });
+  $('edit-nophoto').addEventListener('click', function () {
+    var before = state.sel.size;
+    selectCards(function (c) { return !photoSrc(c); });
+    if (state.sel.size === before) toast('Aucune carte sans photo dans la liste affichée.');
+  });
+  $('edit-none').addEventListener('click', function () { state.sel.clear(); renderResults(); syncEdit(); });
+  $('edit-del').addEventListener('click', function () {
+    var n = state.sel.size; if (!n) return;
+    if (!delArmed) {
+      delArmed = true;
+      var withAch = state.cards.filter(function (c) { return state.sel.has(c.id) && (achatsOf(c).length || c.statut === 'acquise'); }).length;
+      $('edit-del').textContent = 'Confirmer : supprimer ' + n + (withAch ? ' (dont ' + withAch + ' acquise' + (withAch > 1 ? 's' : '') + ')' : '') + ' ?';
+      setTimeout(function () { if (delArmed) { delArmed = false; syncEdit(); } }, 5000);
+      return;
+    }
+    deleteSelected();
+  });
+  $('undo-btn').addEventListener('click', async function () {
+    var back = undoData; if (!back || !state.db) return;
+    clearTimeout(undoTimer); $('undo-bar').hidden = true; undoData = null;
+    try { for (var i = 0; i < back.length; i++) await state.db.put(back[i]); await refresh(); toast(back.length + ' ' + plural(back.length, 'carte rétablie.', 'cartes rétablies.')); }
+    catch (e) { toast('Impossible de rétablir les cartes.'); }
+  });
   function updateFiltersSum() {
     var n = state.cats.size + state.todo.size + state.flags.size + (state.sort !== 'recent' ? 1 : 0);
     $('filters-sum').textContent = 'Filtres et tri' + (n ? ' · ' + n + (n > 1 ? ' actifs' : ' actif') : '');
@@ -1371,6 +1486,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
     renderDuplicates();
     renderPrintHint();
     renderLiveBar();
+    syncEdit();
     $('tools-sum').textContent = 'Outils : prix, impression, sauvegarde' + ($('dup-foot').hidden ? '' : ' · doublons à vérifier');
     renderSheet(false);
   }
@@ -3270,6 +3386,7 @@ a.link-btn { display: inline-flex; align-items: center; color: var(--accent); te
   }
   function setLive(on) {
     state.live = !!on;
+    if (on && state.edit) { state.edit = false; state.sel.clear(); syncEdit(); }
     if (on && !liveSession()) liveStartNew();
     try { localStorage.setItem('carnet-live', on ? '1' : '0'); } catch (e) { /* facultatif */ }
     applyLive(); renderResults();
